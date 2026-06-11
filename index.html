@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IQ Phronesis Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b0906;--surface:#171208;
+      --thinking:#F59E0B;--money:#22C55E;--people:#EC4899;
+      --rules:#3B82F6;--world:#06B6D4;--synthesis:#A78BFA;
+      --center:#E7D9BC;--muted:#5b5142;
+      --depth-far-x:0px;--depth-far-y:0px;
+      --depth-near-x:0px;--depth-near-y:0px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{
+      width:100%;height:100%;overflow:hidden;
+      background:
+        radial-gradient(ellipse at 50% 42%,#15100a 0%,#0b0906 48%,#070503 100%);
+      font-family:'Noto Sans KR',sans-serif;
+    }
+    #atmosphere{
+      position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+      background:
+        linear-gradient(180deg,rgba(255,255,255,.025),transparent 28%,rgba(0,0,0,.18) 100%);
+    }
+    #atmosphere::before{
+      content:'';position:absolute;inset:-8%;
+      background-image:
+        linear-gradient(rgba(231,217,188,.045) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(231,217,188,.035) 1px,transparent 1px),
+        radial-gradient(ellipse at 50% 44%,rgba(245,158,11,.07),transparent 58%),
+        radial-gradient(ellipse at 50% 56%,rgba(167,139,250,.045),transparent 64%);
+      background-size:96px 96px,96px 96px,100% 100%,100% 100%;
+      -webkit-mask-image:radial-gradient(ellipse at 50% 48%,black 0%,black 54%,transparent 86%);
+      mask-image:radial-gradient(ellipse at 50% 48%,black 0%,black 54%,transparent 86%);
+      transform:translate3d(var(--depth-far-x),var(--depth-far-y),0);
+      transition:transform .12s linear;
+      opacity:.68;
+    }
+    #atmosphere::after{
+      content:'';position:absolute;inset:0;
+      background:
+        repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),
+        linear-gradient(90deg,transparent,rgba(231,217,188,.04) 50%,transparent);
+      transform:translate3d(var(--depth-near-x),var(--depth-near-y),0);
+      opacity:.42;
+    }
+    #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+    #cursor-light{
+      position:fixed;left:0;top:0;width:286px;height:286px;border-radius:50%;
+      z-index:4;pointer-events:none;opacity:0;transform:translate(-50%,-50%);
+      background:
+        radial-gradient(circle,
+          rgba(255,250,240,.17) 0%,
+          rgba(231,217,188,.12) 8%,
+          rgba(245,158,11,.07) 28%,
+          rgba(167,139,250,.03) 46%,
+          transparent 70%);
+      mix-blend-mode:screen;filter:blur(.25px);
+      transition:opacity .14s ease;
+      will-change:left,top,opacity;
+    }
+    #cursor-light::before{
+      content:'';position:absolute;inset:96px;border-radius:50%;
+      border:1px solid rgba(231,217,188,.22);
+      box-shadow:0 0 26px rgba(245,158,11,.15);
+    }
+    #cursor-light::after{
+      content:'';position:absolute;left:50%;top:50%;width:18px;height:18px;
+      border:1px solid rgba(231,217,188,.24);border-radius:50%;
+      transform:translate(-50%,-50%);
+    }
+
+    /* ── Graph wrapper ── */
+    #gw{position:fixed;inset:0;top:70px;z-index:1;perspective:1100px;perspective-origin:50% 50%}
+    #graph-inner{width:100%;height:100%;transform:translateZ(0)}
+    #graph{width:100%;height:100%;cursor:grab;display:block;touch-action:none;}
+    #graph:active{cursor:grabbing}
+
+    /* ── Hub orbit ring animation ── */
+    @keyframes orbit{to{transform:rotate(360deg)}}
+    @keyframes orbit-rev{to{transform:rotate(-360deg)}}
+    .hub-orbit-a{animation:orbit var(--od,11s) linear infinite;transform-box:fill-box;transform-origin:center}
+    .hub-orbit-b{animation:orbit-rev var(--od2,17s) linear infinite;transform-box:fill-box;transform-origin:center}
+
+    /* ── Edge flow animation ── */
+    @keyframes dash-flow{to{stroke-dashoffset:-28}}
+    .flow-edge{animation:dash-flow .7s linear infinite;pointer-events:none}
+
+    /* ── Shooting star ── */
+    @keyframes shoot{0%{opacity:0;stroke-dashoffset:0}10%{opacity:1}90%{opacity:1}100%{opacity:0;stroke-dashoffset:-220}}
+    .shoot{stroke-dasharray:60 160;animation:shoot linear forwards}
+
+    header{position:fixed;top:0;left:0;width:100%;z-index:20;padding:16px 36px;display:flex;align-items:center;gap:18px;background:linear-gradient(180deg,rgba(11,9,6,.94) 60%,transparent)}
+    .brand-title{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:5px;color:var(--center);line-height:1}
+    .brand-iq{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;margin-top:2px}
+    .h-sep{width:1px;height:34px;background:rgba(255,255,255,.06)}
+    .h-desc{font-size:12px;color:var(--muted);line-height:1.7;font-weight:300}
+    .h-desc em{color:var(--center);font-style:normal;font-weight:400}
+    .h-stats{margin-left:auto;display:flex;gap:24px}
+    .stat-n{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:2px;color:var(--center);line-height:1;text-align:center}
+    .stat-l{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;text-align:center}
+
+    #legend{position:fixed;bottom:26px;left:36px;z-index:20;display:flex;flex-direction:column;gap:6px}
+    .li{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);transition:opacity .3s}
+    .ld{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+    #hint{position:fixed;bottom:26px;right:36px;z-index:20;font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--muted);text-align:right;line-height:1.9}
+
+    #tt{position:fixed;z-index:50;pointer-events:none;opacity:0;transition:opacity .15s;max-width:272px;min-width:214px}
+    .ttb{background:rgba(23,18,8,.96);backdrop-filter:blur(12px);border-radius:12px;padding:15px 17px;border:1px solid rgba(255,255,255,.09);box-shadow:0 0 32px rgba(0,0,0,.5)}
+    #tt-cat{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:2px;text-transform:uppercase;margin-bottom:5px}
+    #tt-name{font-size:13.5px;font-weight:500;color:#f0e6d2;margin-bottom:7px;line-height:1.3}
+    #tt-desc{font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px;font-weight:300}
+    .ttf{display:flex;align-items:center;justify-content:space-between}
+    #tt-docs{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--muted)}
+    #tt-link{font-family:'JetBrains Mono',monospace;font-size:9.5px;text-decoration:none;transition:opacity .15s}
+    #tt-link:hover{opacity:.7}
+
+    /* ── INTRO SCREEN ───────────────────────────────── */
+    #intro{
+      position:fixed;inset:0;z-index:100;
+      display:flex;align-items:center;justify-content:center;
+      background:
+        radial-gradient(ellipse at 50% 38%,#1d160c,#0b0906 52%,#070503 100%);
+      transition:opacity 1.2s cubic-bezier(0.4,0,0.2,1);
+      overflow:hidden;
+    }
+    #intro-canvas{position:absolute;inset:0;z-index:0;pointer-events:none;}
+
+    .intro-inner{
+      position:relative;z-index:2;
+      display:flex;flex-direction:column;align-items:center;
+      gap:0;
+      filter:drop-shadow(0 24px 50px rgba(0,0,0,.35));
+    }
+
+    /* 행성 오브 */
+    .intro-orb{
+      width:128px;height:128px;border-radius:50%;
+      background:
+        radial-gradient(circle at 36% 34%,rgba(255,250,240,0.2) 0%,rgba(231,217,188,0.08) 31%,transparent 63%),
+        radial-gradient(circle at 66% 68%,rgba(245,158,11,0.13) 0%,transparent 44%),
+        radial-gradient(circle at 50% 50%,rgba(231,217,188,0.035),transparent 70%);
+      border:1px solid rgba(231,217,188,0.2);
+      box-shadow:
+        0 0 60px rgba(231,217,188,0.08),
+        0 0 88px rgba(245,158,11,0.06),
+        0 0 120px rgba(231,217,188,0.04),
+        inset 0 0 40px rgba(231,217,188,0.06);
+      margin-bottom:32px;
+      opacity:0;
+      animation:intro-orb-in 1.2s cubic-bezier(0.4,0,0.2,1) 0.2s forwards;
+      position:relative;
+      isolation:isolate;
+    }
+    .intro-orb::before{
+      content:'';position:absolute;inset:-22px;border-radius:50%;
+      border:1px solid rgba(231,217,188,0.08);
+      border-left-color:rgba(245,158,11,.24);
+      border-bottom-color:rgba(167,139,250,.12);
+      animation:intro-ring-spin 8s linear infinite;
+    }
+    .intro-orb::after{
+      content:'';position:absolute;inset:-42px;border-radius:50%;
+      border:1px dashed rgba(231,217,188,0.055);
+      border-top-color:rgba(34,197,94,.16);
+      animation:intro-ring-spin 14s linear infinite reverse;
+    }
+
+    /* 타이틀 */
+    .intro-title{
+      font-family:'Bebas Neue',sans-serif;
+      font-size:64px;letter-spacing:10px;
+      color:transparent;
+      background:linear-gradient(180deg,#f0e6d2 0%,#b8a888 60%,#5e5340 100%);
+      -webkit-background-clip:text;background-clip:text;
+      text-align:center;line-height:1;
+      opacity:0;
+      text-shadow:0 0 32px rgba(231,217,188,.08);
+      animation:intro-title-in 1.0s cubic-bezier(0.4,0,0.2,1) 0.7s forwards;
+    }
+
+    /* 글리치 효과용 */
+    .intro-title-wrap{position:relative;display:inline-block;}
+    .intro-title-wrap::before,
+    .intro-title-wrap::after{
+      content:attr(data-text);
+      position:absolute;inset:0;
+      font-family:'Bebas Neue',sans-serif;
+      font-size:64px;letter-spacing:10px;
+      text-align:center;line-height:1;
+      opacity:0;
+    }
+    .intro-title-wrap::before{
+      color:#F59E0B;
+      animation:intro-glitch-1 4s infinite 2s;
+      clip-path:polygon(0 0,100% 0,100% 35%,0 35%);
+    }
+    .intro-title-wrap::after{
+      color:#EC4899;
+      animation:intro-glitch-2 4s infinite 2.08s;
+      clip-path:polygon(0 65%,100% 65%,100% 100%,0 100%);
+    }
+
+    /* 서브텍스트 */
+    .intro-sub{
+      font-family:'JetBrains Mono',monospace;
+      font-size:11px;color:var(--muted);
+      letter-spacing:4px;text-align:center;
+      margin-top:16px;
+      opacity:0;
+      animation:intro-sub-in 0.8s ease 1.3s forwards;
+    }
+
+    /* 스캔라인 */
+    .intro-scan{
+      position:absolute;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(231,217,188,0.15),transparent);
+      animation:intro-scan-line 2s ease-in-out 0.5s;
+      opacity:0;
+    }
+
+    /* 코너 브래킷 */
+    .intro-bracket{
+      position:absolute;width:24px;height:24px;
+      border-color:rgba(231,217,188,0.25);border-style:solid;
+      opacity:0;
+      animation:intro-bracket-in 0.6s ease 0.3s forwards;
+    }
+    .intro-bracket.tl{top:20%;left:20%;border-width:1px 0 0 1px;}
+    .intro-bracket.tr{top:20%;right:20%;border-width:1px 1px 0 0;}
+    .intro-bracket.bl{bottom:20%;left:20%;border-width:0 0 1px 1px;}
+    .intro-bracket.br{bottom:20%;right:20%;border-width:0 1px 1px 0;}
+
+    /* 좌측 스펙 텍스트 */
+    .intro-spec{
+      position:absolute;left:10%;top:50%;transform:translateY(-50%);
+      font-family:'JetBrains Mono',monospace;font-size:9px;
+      color:rgba(231,217,188,0.15);letter-spacing:2px;
+      line-height:2.2;text-align:left;
+      opacity:0;
+      animation:intro-spec-in 0.8s ease 1.5s forwards;
+    }
+    .intro-spec-r{
+      position:absolute;right:10%;top:50%;transform:translateY(-50%);
+      font-family:'JetBrains Mono',monospace;font-size:9px;
+      color:rgba(231,217,188,0.15);letter-spacing:2px;
+      line-height:2.2;text-align:right;
+      opacity:0;
+      animation:intro-spec-in 0.8s ease 1.6s forwards;
+    }
+
+    /* 하단 로딩 바 */
+    .intro-loader{
+      position:absolute;bottom:14%;left:50%;transform:translateX(-50%);
+      width:180px;
+      opacity:0;
+      animation:intro-spec-in 0.5s ease 1.8s forwards;
+    }
+    .intro-loader-track{
+      height:1px;background:rgba(231,217,188,0.1);border-radius:1px;
+      overflow:hidden;
+    }
+    .intro-loader-fill{
+      height:100%;width:0;
+      background:linear-gradient(90deg,transparent,rgba(245,158,11,0.55));
+      animation:intro-load 1.2s cubic-bezier(0.4,0,0.2,1) 1.9s forwards;
+    }
+    .intro-loader-label{
+      font-family:'JetBrains Mono',monospace;font-size:8px;
+      color:rgba(231,217,188,0.2);letter-spacing:2px;
+      text-align:center;margin-top:6px;
+    }
+
+    /* ── 키프레임 ── */
+    @keyframes intro-orb-in{
+      from{opacity:0;transform:scale(0.7);}
+      to{opacity:1;transform:scale(1);}
+    }
+    @keyframes intro-ring-spin{to{transform:rotate(360deg);}}
+    @keyframes intro-title-in{
+      from{opacity:0;transform:translateY(12px);}
+      to{opacity:1;transform:translateY(0);}
+    }
+    @keyframes intro-sub-in{
+      from{opacity:0;letter-spacing:8px;}
+      to{opacity:1;letter-spacing:4px;}
+    }
+    @keyframes intro-bracket-in{
+      from{opacity:0;width:8px;height:8px;}
+      to{opacity:1;width:24px;height:24px;}
+    }
+    @keyframes intro-scan-line{
+      0%{top:-2%;opacity:0;}
+      10%{opacity:1;}
+      90%{opacity:1;}
+      100%{top:102%;opacity:0;}
+    }
+    @keyframes intro-glitch-1{
+      0%,92%,100%{opacity:0;transform:none;}
+      93%{opacity:.7;transform:translate(-3px,1px);}
+      95%{opacity:.5;transform:translate(3px,-1px);}
+      97%{opacity:.7;transform:translate(-2px,0);}
+      99%{opacity:0;}
+    }
+    @keyframes intro-glitch-2{
+      0%,92%,100%{opacity:0;transform:none;}
+      93%{opacity:.6;transform:translate(3px,-1px);}
+      95%{opacity:.4;transform:translate(-3px,1px);}
+      97%{opacity:.6;transform:translate(2px,0);}
+      99%{opacity:0;}
+    }
+    @keyframes intro-spec-in{
+      from{opacity:0;}to{opacity:1;}
+    }
+    @keyframes intro-load{
+      from{width:0;}to{width:100%;}
+    }
+
+    /* ═══════════════════════════════════════════════
+       ROADMAP BUTTON
+    ═══════════════════════════════════════════════ */
+    .rm-btn{
+      display:flex;align-items:center;gap:8px;
+      margin-left:auto;
+      padding:8px 18px;
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.15);
+      border-radius:8px;
+      color:var(--center);
+      font-family:'JetBrains Mono',monospace;
+      font-size:11px;letter-spacing:1.5px;
+      cursor:pointer;
+      transition:all .2s;
+      white-space:nowrap;
+    }
+    .rm-btn:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3);}
+    .rm-btn.active{background:rgba(231,217,188,.12);border-color:rgba(231,217,188,.4);}
+    .rm-btn svg{width:14px;height:14px;flex-shrink:0;}
+
+    /* ═══════════════════════════════════════════════
+       ROADMAP PANEL OVERLAY
+    ═══════════════════════════════════════════════ */
+    #rm-overlay{
+      position:fixed;inset:0;z-index:30;
+      background:rgba(0,0,0,0);
+      pointer-events:none;
+      transition:background .3s;
+    }
+    #rm-overlay.open{
+      background:rgba(0,0,0,.45);
+      pointer-events:auto;
+    }
+
+    /* ═══════════════════════════════════════════════
+       ROADMAP PANEL
+    ═══════════════════════════════════════════════ */
+    #rm-panel{
+      position:fixed;top:0;right:0;bottom:0;
+      width:440px;z-index:31;
+      background:rgba(20,15,8,.97);
+      backdrop-filter:blur(20px);
+      border-left:1px solid rgba(255,255,255,.07);
+      transform:translateX(100%);
+      transition:transform .32s cubic-bezier(0.4,0,0.2,1);
+      display:flex;flex-direction:column;
+      overflow:hidden;
+    }
+    #rm-panel.open{transform:translateX(0);}
+
+    /* Panel header */
+    #rm-header{
+      padding:24px 24px 16px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+      flex-shrink:0;
+    }
+    .rm-title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+    .rm-title{
+      font-family:'Bebas Neue',sans-serif;
+      font-size:22px;letter-spacing:4px;color:var(--center);
+    }
+    .rm-close{
+      background:none;border:none;color:var(--muted);cursor:pointer;
+      padding:4px;border-radius:4px;transition:color .15s;
+      display:flex;align-items:center;
+    }
+    .rm-close:hover{color:var(--center);}
+    .rm-close svg{width:18px;height:18px;}
+    .rm-subtitle{
+      font-family:'JetBrains Mono',monospace;
+      font-size:10px;color:var(--muted);letter-spacing:1px;
+      line-height:1.6;
+    }
+    .rm-subtitle em{color:#c9b894;font-style:normal;}
+
+    /* Progress bar */
+    .rm-progress{
+      margin-top:14px;
+      background:rgba(255,255,255,.06);
+      border-radius:4px;height:3px;overflow:hidden;
+    }
+    .rm-progress-fill{
+      height:100%;border-radius:4px;
+      background:linear-gradient(90deg,#F59E0B,#22C55E,#EC4899,#3B82F6,#06B6D4,#A78BFA);
+      width:0%;transition:width .6s cubic-bezier(0.4,0,0.2,1);
+    }
+    .rm-progress-label{
+      display:flex;justify-content:space-between;
+      font-family:'JetBrains Mono',monospace;font-size:9px;
+      color:var(--muted);margin-top:5px;
+    }
+
+    /* Scrollable body */
+    #rm-body{flex:1;overflow-y:auto;padding:12px 0 24px;}
+    #rm-body::-webkit-scrollbar{width:4px;}
+    #rm-body::-webkit-scrollbar-track{background:transparent;}
+    #rm-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+
+    /* ── Level block ── */
+    .rm-level{
+      margin:0;
+      border-bottom:1px solid rgba(255,255,255,.04);
+    }
+    .rm-level-header{
+      display:flex;align-items:center;gap:12px;
+      padding:14px 24px;
+      cursor:pointer;
+      transition:background .15s;
+      user-select:none;
+    }
+    .rm-level-header:hover{background:rgba(255,255,255,.03);}
+    .rm-level-header.active{background:rgba(255,255,255,.05);}
+
+    .rm-level-badge{
+      width:28px;height:28px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      font-family:'Bebas Neue',sans-serif;font-size:13px;
+      flex-shrink:0;border:1.5px solid currentColor;
+      transition:all .2s;
+    }
+    .rm-level-info{flex:1;min-width:0;}
+    .rm-level-name{
+      font-size:12px;font-weight:500;color:var(--center);
+      letter-spacing:.3px;margin-bottom:2px;
+    }
+    .rm-level-meta{
+      font-family:'JetBrains Mono',monospace;
+      font-size:9.5px;color:var(--muted);letter-spacing:.5px;
+    }
+    .rm-level-count{
+      font-family:'JetBrains Mono',monospace;
+      font-size:9px;color:var(--muted);
+      background:rgba(255,255,255,.06);
+      padding:2px 7px;border-radius:10px;
+      flex-shrink:0;
+    }
+    .rm-chevron{
+      color:var(--muted);transition:transform .25s;flex-shrink:0;
+    }
+    .rm-level-header.active .rm-chevron{transform:rotate(90deg);}
+
+    /* Repo list */
+    .rm-repos{
+      max-height:0;overflow:hidden;
+      transition:max-height .35s cubic-bezier(0.4,0,0.2,1);
+    }
+    .rm-repos.open{max-height:2000px;}
+
+    /* Repo card */
+    .rm-repo{
+      display:flex;align-items:flex-start;gap:12px;
+      padding:10px 24px 10px 64px;
+      cursor:pointer;
+      transition:background .12s;
+      position:relative;
+    }
+    .rm-repo:hover{background:rgba(255,255,255,.04);}
+    .rm-repo.highlighted{background:rgba(255,255,255,.07);}
+
+    .rm-repo-dot{
+      width:8px;height:8px;border-radius:50%;
+      flex-shrink:0;margin-top:4px;
+      box-shadow:0 0 6px currentColor;
+    }
+    .rm-repo-body{flex:1;min-width:0;}
+    .rm-repo-name{
+      font-size:12px;font-weight:500;
+      color:#dccfb4;margin-bottom:3px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .rm-repo-desc{
+      font-size:10.5px;color:var(--muted);
+      line-height:1.5;font-weight:300;
+    }
+    .rm-repo-footer{
+      display:flex;align-items:center;gap:8px;margin-top:5px;
+    }
+    .rm-repo-link{
+      font-family:'JetBrains Mono',monospace;
+      font-size:9px;color:var(--muted);
+      text-decoration:none;
+      opacity:0;transition:opacity .15s;
+    }
+    .rm-repo:hover .rm-repo-link{opacity:.7;}
+
+    /* Panel footer */
+    #rm-footer{
+      padding:14px 24px;
+      border-top:1px solid rgba(255,255,255,.06);
+      flex-shrink:0;
+    }
+    .rm-tip{
+      font-family:'JetBrains Mono',monospace;
+      font-size:9px;color:var(--muted);
+      letter-spacing:.5px;line-height:1.8;
+      display:flex;align-items:flex-start;gap:8px;
+    }
+    .rm-tip-icon{flex-shrink:0;margin-top:1px;}
+
+    @media (max-width: 560px) {
+      .h-stats     { gap: 12px; }
+      .stat-n      { font-size: 18px; }
+      #legend      { display: none; }
+      .intro-title,
+      .intro-title-wrap::before,
+      .intro-title-wrap::after{font-size:38px;letter-spacing:5px;}
+      .intro-orb{width:104px;height:104px;margin-bottom:24px;}
+      .intro-sub{font-size:9px;letter-spacing:2.5px;}
+      .intro-spec,.intro-spec-r{display:none;}
+      .intro-loader{bottom:11%;}
+    }
+
+    /* ── Mobile: minimal overrides only ─────────────────────────────── */
+    @media (max-width: 768px) {
+      header        { padding: 10px 16px; gap: 10px; flex-wrap: nowrap; }
+      .brand-title  { font-size: 22px; letter-spacing: 2px; white-space: nowrap; }
+      .brand-iq     { font-size: 8px; }
+      .h-sep        { display: none; }
+      .h-desc       { display: none; }
+      .h-stats      { gap: 12px; flex-shrink: 0; }
+      .stat-n       { font-size: 18px; }
+      .stat-l       { font-size: 7px; }
+      .rm-btn       { padding: 6px 10px; font-size: 9px; flex-shrink: 0; }
+      .rm-btn svg   { width: 12px; height: 12px; }
+
+      #hint         { display: none; }
+      #rm-panel     { width: 100%; }
+    }
+
+    @media (max-width: 400px) {
+      .brand-title  { font-size: 18px; letter-spacing: 1px; }
+      .h-stats      { gap: 8px; }
+      .stat-n       { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+<div id="intro">
+  <canvas id="intro-canvas"></canvas>
+
+  <!-- 코너 브래킷 -->
+  <div class="intro-bracket tl"></div>
+  <div class="intro-bracket tr"></div>
+  <div class="intro-bracket bl"></div>
+  <div class="intro-bracket br"></div>
+
+  <!-- 스캔라인 -->
+  <div class="intro-scan"></div>
+
+  <!-- 좌측 스펙 -->
+  <div class="intro-spec">
+    SYSTEM // IQ-PHRONESIS-v1<br>
+    DOMAIN // PRACTICAL WISDOM<br>
+    STACK &nbsp;// MONEY · PEOPLE · RULES<br>
+    REPOS &nbsp;// 31 INDEXED<br>
+    DOCS &nbsp;&nbsp;// 1,000+
+  </div>
+
+  <!-- 우측 스펙 -->
+  <div class="intro-spec-r">
+    EXPLORE<br>
+    MECHANISM<br>
+    STRESS-TEST<br>
+    DISTILL<br>
+    DOCUMENT
+  </div>
+
+  <!-- 메인 콘텐츠 -->
+  <div class="intro-inner">
+    <div class="intro-orb"></div>
+    <div class="intro-title-wrap" data-text="IQ PHRONESIS LAB">
+      <div class="intro-title">IQ PHRONESIS LAB</div>
+    </div>
+    <div class="intro-sub">DISTILL &nbsp;— &nbsp;DON'T &nbsp;COLLECT</div>
+  </div>
+
+  <!-- 로딩 바 -->
+  <div class="intro-loader">
+    <div class="intro-loader-track">
+      <div class="intro-loader-fill"></div>
+    </div>
+    <div class="intro-loader-label">DISTILLING WISDOM</div>
+  </div>
+</div>
+<div id="atmosphere" aria-hidden="true"></div>
+<div id="cursor-light" aria-hidden="true"></div>
+<canvas id="stars"></canvas>
+
+<header>
+  <div><div class="brand-title">IQ PHRONESIS LAB</div><div class="brand-iq">I QUESTION</div></div>
+  <div class="h-sep"></div>
+  <div class="h-desc"><em>그래서 무엇을 하는가?</em> — 세상의 작동 원리를<br>판단 규칙으로 증류하는 실천지 연구소</div>
+  <div class="h-stats">
+    <div><div class="stat-n">31</div><div class="stat-l">repos</div></div>
+    <div><div class="stat-n">1,000+</div><div class="stat-l">docs</div></div>
+    <div><div class="stat-n">6</div><div class="stat-l">layers</div></div>
+  </div>
+  <button class="rm-btn" id="rm-toggle" aria-label="Learning Roadmap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M3 7h18M3 12h12M3 17h8" stroke-linecap="round"/>
+      <circle cx="20" cy="17" r="2.5" stroke-width="1.6"/>
+      <path d="M20 14.5V7" stroke-linecap="round"/>
+    </svg>
+    ROADMAP
+  </button>
+</header>
+
+<div id="gw">
+  <div id="graph-inner">
+    <svg id="graph" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</div>
+
+<div id="tt"><div class="ttb"><div id="tt-cat"></div><div id="tt-name"></div><div id="tt-desc"></div><div class="ttf"><div id="tt-docs"></div><a id="tt-link" href="#" target="_blank">GitHub →</a></div></div></div>
+
+<div id="legend">
+  <div class="li" data-cat="thinking">  <div class="ld" style="background:#F59E0B"></div>L0 · Thinking Tools</div>
+  <div class="li" data-cat="money">     <div class="ld" style="background:#22C55E"></div>L1 · Money</div>
+  <div class="li" data-cat="people">    <div class="ld" style="background:#EC4899"></div>L2 · People</div>
+  <div class="li" data-cat="rules">     <div class="ld" style="background:#3B82F6"></div>L3 · Rules of the Game</div>
+  <div class="li" data-cat="world">     <div class="ld" style="background:#06B6D4"></div>L4 · Reading the World</div>
+  <div class="li" data-cat="synthesis"> <div class="ld" style="background:#A78BFA"></div>L5 · Synthesis</div>
+</div>
+<div id="hint">scroll · zoom<br>drag · pan<br>click · open</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  BACKGROUND — Living Market
+//  Stars + Shooting stars + Signal pulses +
+//  Heartbeat lines + Decision-keyword drift
+// ═══════════════════════════════════════════════
+(function(){
+  const c=document.getElementById('stars'),ctx=c.getContext('2d');
+  let S=[],shoots=[],pulses=[],pulseLines=[],drifts=[];
+
+  // 카테고리 6색 (배경용)
+  const CAT_COLS=[[245,158,11],[34,197,94],[236,72,153],[59,130,246],[6,182,212],[167,139,250]];
+
+  // 판단·금융·전략 키워드 풀 (양 끝에서 드리프트)
+  const KEYWORDS=['P(H|E)','E[X]>0','Kelly f*','base rate','σ²','NPV','DCF','72/r','LTV>3·CAC','k>1','churn','retention','BATNA','ZOPA','Nash eq.','signaling','Goodhart','moat','5 Forces','S-curve','CPI','M2','yield curve','ROE','margin','runway','burn rate','dilution','term sheet','anchor','frame','loss aversion','2nd order','inversion','bottleneck','power law','optionality','leverage','feedback(+)','feedback(−)','compound','equilibrium','elasticity','sunk cost','Minsky','principal','agent','regression','Bayes','survivorship','EMH?','WTP','CAC'];
+
+  function resize(){
+    c.width=innerWidth;c.height=innerHeight;
+    // Stars
+    S=Array.from({length:220},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.1+.15,a:Math.random()*.5+.08,da:(Math.random()-.5)*.003}));
+
+    // Horizontal pulse lines — 2개 (시장 심박도)
+    pulseLines=[
+      {baseY:c.height*0.3, phase:0,         speed:0.35, nextSpike:Date.now()+3000+Math.random()*3000, spikeActive:false, spikeIntensity:0, dir:1, col:[245,158,11], op:0.07},
+      {baseY:c.height*0.72,phase:Math.PI,   speed:0.42, nextSpike:Date.now()+5000+Math.random()*3000, spikeActive:false, spikeIntensity:0, dir:1, col:[34,197,94],  op:0.055}
+    ];
+
+    // Keyword drift — 양 끝 15% 영역
+    const mW=c.width*0.15;
+    drifts=Array.from({length:20},()=>{
+      const col=CAT_COLS[Math.floor(Math.random()*CAT_COLS.length)];
+      return{
+        x:Math.random()<0.5?Math.random()*mW:c.width-mW+Math.random()*mW,
+        y:Math.random()*c.height,
+        kw:KEYWORDS[Math.floor(Math.random()*KEYWORDS.length)],
+        speed:Math.random()*0.22+0.05,
+        op:Math.random()*0.05+0.025,
+        size:Math.floor(Math.random()*3)+9,
+        col
+      };
+    });
+  }
+
+  function addShoot(){
+    const angle=Math.random()*0.4+0.1;
+    shoots.push({x:Math.random()*c.width,y:Math.random()*c.height*0.5,vx:Math.cos(angle)*14,vy:Math.sin(angle)*14,life:1,tail:[]});
+    setTimeout(addShoot, 4000+Math.random()*6000);
+  }
+
+  // Signal pulse — 3~6초마다 하나씩
+  function spawnPulse(){
+    const col=CAT_COLS[Math.floor(Math.random()*CAT_COLS.length)];
+    const symbols=['→','%','Δ','∝','≈'];
+    pulses.push({
+      x:Math.random()*c.width*0.75+c.width*0.12,
+      y:Math.random()*c.height*0.7+c.height*0.15,
+      r:0,maxR:95+Math.random()*50,life:1,col,
+      sym:Math.random()<0.22?symbols[Math.floor(Math.random()*symbols.length)]:null
+    });
+    setTimeout(spawnPulse, 3500+Math.random()*3000);
+  }
+
+  function draw(){
+    const W=c.width,H=c.height,t=Date.now();
+    ctx.clearRect(0,0,W,H);
+
+    // ── Horizontal pulse lines
+    pulseLines.forEach(pl=>{
+      if(t>pl.nextSpike&&!pl.spikeActive){
+        pl.spikeActive=true;
+        pl.spikeIntensity=55+Math.random()*45;
+        pl.dir=Math.random()<0.5?1:-1;
+        pl.nextSpike=t+3500+Math.random()*4000;
+        setTimeout(()=>{pl.spikeActive=false;},380);
+      }
+      const[r,g,b]=pl.col;
+      const grad=ctx.createLinearGradient(0,0,W,0);
+      grad.addColorStop(0,`rgba(${r},${g},${b},0)`);
+      grad.addColorStop(0.5,`rgba(${r},${g},${b},${pl.op})`);
+      grad.addColorStop(1,`rgba(${r},${g},${b},0)`);
+      ctx.strokeStyle=grad;ctx.lineWidth=0.9;
+      ctx.beginPath();
+      const scanX=(t*pl.speed*0.09)%W;
+      for(let x=0;x<=W;x+=4){
+        let y=pl.baseY+Math.sin(x*0.007+t*0.0005+pl.phase)*1.8;
+        if(pl.spikeActive){
+          const dx=x-scanX;
+          if(Math.abs(dx)<75){
+            const n=dx/75;
+            y-=Math.exp(-n*n*9)*pl.spikeIntensity*pl.dir;
+          }
+        }
+        if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      if(pl.spikeActive){
+        ctx.beginPath();
+        ctx.arc(scanX,pl.baseY,2.2,0,Math.PI*2);
+        ctx.fillStyle=`rgba(${r},${g},${b},0.55)`;
+        ctx.fill();
+      }
+    });
+
+    // ── Stars
+    S.forEach(s=>{
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${Math.max(.04,Math.min(.65,s.a)).toFixed(2)})`;
+      ctx.fill();
+      s.a+=s.da;if(s.a>.6||s.a<.05)s.da*=-1;
+    });
+
+    // ── Keyword drift
+    drifts.forEach(d=>{
+      ctx.font=`${d.size}px JetBrains Mono,monospace`;
+      const[r,g,b]=d.col;
+      ctx.fillStyle=`rgba(${r},${g},${b},${d.op})`;
+      ctx.textAlign='left';
+      ctx.fillText(d.kw,d.x,d.y);
+      d.y+=d.speed;
+      if(d.y>H+20){
+        d.y=-20;
+        d.kw=KEYWORDS[Math.floor(Math.random()*KEYWORDS.length)];
+        d.col=CAT_COLS[Math.floor(Math.random()*CAT_COLS.length)];
+      }
+    });
+
+    // ── Shooting stars
+    shoots.forEach((sh,i)=>{
+      sh.tail.push({x:sh.x,y:sh.y});if(sh.tail.length>18)sh.tail.shift();
+      sh.x+=sh.vx;sh.y+=sh.vy;sh.life-=0.018;
+      if(sh.life<=0||sh.x>c.width+100||sh.y>c.height){shoots.splice(i,1);return;}
+      for(let tt=1;tt<sh.tail.length;tt++){
+        const a=(tt/sh.tail.length)*sh.life*0.7;
+        ctx.beginPath();ctx.moveTo(sh.tail[tt-1].x,sh.tail[tt-1].y);ctx.lineTo(sh.tail[tt].x,sh.tail[tt].y);
+        ctx.strokeStyle=`rgba(255,255,255,${a.toFixed(2)})`;ctx.lineWidth=1.5*(tt/sh.tail.length);ctx.stroke();
+      }
+    });
+
+    // ── Signal pulses (동심원 3겹)
+    for(let i=pulses.length-1;i>=0;i--){
+      const p=pulses[i];
+      const[r,g,b]=p.col;
+      for(let k=0;k<3;k++){
+        const offset=k*16;
+        const ringR=p.r-offset;
+        if(ringR<=0||ringR>p.maxR)continue;
+        const op=p.life*0.38*(1-k*0.28);
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,ringR,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(${r},${g},${b},${op.toFixed(3)})`;
+        ctx.lineWidth=1.3-k*0.3;
+        ctx.stroke();
+      }
+      if(p.sym){
+        ctx.font='11px JetBrains Mono,monospace';
+        ctx.textAlign='center';
+        ctx.fillStyle=`rgba(${r},${g},${b},${(p.life*0.6).toFixed(3)})`;
+        ctx.fillText(p.sym,p.x,p.y+3.5);
+      }else{
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,1.8,0,Math.PI*2);
+        ctx.fillStyle=`rgba(${r},${g},${b},${(p.life*0.75).toFixed(3)})`;
+        ctx.fill();
+      }
+      p.r+=2.6;p.life-=0.017;
+      if(p.life<=0||p.r>p.maxR+48)pulses.splice(i,1);
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  resize();draw();addEventListener('resize',resize);
+  setTimeout(addShoot,2000);
+  setTimeout(spawnPulse,2500);
+})();
+
+// ═══════════════════════════════════════════════
+//  ICONS — custom SVG (category glyphs)
+// ═══════════════════════════════════════════════
+function svgIcon(s){return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
+
+const IC={
+  // Thinking: 결정 트리 — 하나의 노드, 두 갈래의 미래
+  thinking:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="13" cy="32" r="7" fill="none" stroke="#F59E0B" stroke-width="2.6"/><line x1="19.5" y1="28.5" x2="40" y2="13" stroke="#F59E0B" stroke-width="2.3" stroke-linecap="round"/><line x1="19.5" y1="35.5" x2="40" y2="51" stroke="#F59E0B" stroke-width="2.3" stroke-linecap="round" opacity="0.65"/><circle cx="47" cy="11" r="7" fill="#F59E0B" fill-opacity="0.25" stroke="#F59E0B" stroke-width="2.3"/><circle cx="47" cy="53" r="7" fill="none" stroke="#F59E0B" stroke-width="2.3" opacity="0.65"/><text x="47" y="15" font-size="9" text-anchor="middle" fill="#F59E0B" font-family="monospace">p</text></svg>`),
+
+  // Money: 복리 곡선 + %
+  money:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><line x1="6" y1="56" x2="58" y2="56" stroke="#22C55E" stroke-width="2" opacity="0.35"/><line x1="8" y1="58" x2="8" y2="8" stroke="#22C55E" stroke-width="2" opacity="0.35"/><path d="M8 54 C 26 52, 42 42, 56 8" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="20" r="10" fill="#22C55E" fill-opacity="0.16" stroke="#22C55E" stroke-width="2.2"/><line x1="17.5" y1="24.5" x2="26.5" y2="15.5" stroke="#22C55E" stroke-width="2"/><circle cx="18.5" cy="16.5" r="2.2" fill="#22C55E"/><circle cx="25.5" cy="23.5" r="2.2" fill="#22C55E"/></svg>`),
+
+  // People: 자석 — 사람을 끌어당기는 힘
+  people:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 6 L16 28 a16 16 0 0 0 32 0 L48 6" fill="none" stroke="#EC4899" stroke-width="5" stroke-linecap="round"/><rect x="12" y="6" width="9" height="11" rx="2" fill="#EC4899"/><rect x="43" y="6" width="9" height="11" rx="2" fill="#EC4899"/><circle cx="32" cy="56" r="3" fill="#EC4899" opacity="0.9"/><circle cx="21" cy="53" r="2.2" fill="#EC4899" opacity="0.55"/><circle cx="43" cy="53" r="2.2" fill="#EC4899" opacity="0.55"/></svg>`),
+
+  // Rules: 천칭 — 게임의 균형
+  rules:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><line x1="32" y1="8" x2="32" y2="50" stroke="#3B82F6" stroke-width="2.6"/><line x1="11" y1="14" x2="53" y2="14" stroke="#3B82F6" stroke-width="2.6" stroke-linecap="round"/><line x1="11" y1="14" x2="4" y2="33" stroke="#3B82F6" stroke-width="1.7" opacity="0.7"/><line x1="11" y1="14" x2="18" y2="33" stroke="#3B82F6" stroke-width="1.7" opacity="0.7"/><path d="M4 33 a7.5 7.5 0 0 0 14 0 Z" fill="#3B82F6" fill-opacity="0.22" stroke="#3B82F6" stroke-width="2"/><line x1="53" y1="14" x2="46" y2="37" stroke="#3B82F6" stroke-width="1.7" opacity="0.7"/><line x1="53" y1="14" x2="60" y2="37" stroke="#3B82F6" stroke-width="1.7" opacity="0.7"/><path d="M46 37 a7.5 7.5 0 0 0 14 0 Z" fill="none" stroke="#3B82F6" stroke-width="2"/><rect x="22" y="50" width="20" height="5" rx="2.5" fill="#3B82F6"/></svg>`),
+
+  // World: 지구본 — 사례의 행성
+  world:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#06B6D4" stroke-width="2.5"/><ellipse cx="32" cy="32" rx="10.5" ry="24" fill="none" stroke="#06B6D4" stroke-width="1.8" opacity="0.65"/><line x1="8" y1="32" x2="56" y2="32" stroke="#06B6D4" stroke-width="1.8" opacity="0.65"/><path d="M13 19 a25 12 0 0 1 38 0" fill="none" stroke="#06B6D4" stroke-width="1.4" opacity="0.45"/><path d="M13 45 a25 12 0 0 0 38 0" fill="none" stroke="#06B6D4" stroke-width="1.4" opacity="0.45"/><circle cx="42" cy="22" r="2.5" fill="#06B6D4" opacity="0.8"/></svg>`),
+
+  // Synthesis: 삼각 결합 — 횡단 회수
+  synthesis:svgIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="11" r="6.5" fill="#A78BFA" fill-opacity="0.25" stroke="#A78BFA" stroke-width="2.3"/><circle cx="11" cy="49" r="6.5" fill="none" stroke="#A78BFA" stroke-width="2.3" opacity="0.85"/><circle cx="53" cy="49" r="6.5" fill="none" stroke="#A78BFA" stroke-width="2.3" opacity="0.85"/><line x1="28" y1="16.5" x2="14.5" y2="43.5" stroke="#A78BFA" stroke-width="1.8" opacity="0.55"/><line x1="36" y1="16.5" x2="49.5" y2="43.5" stroke="#A78BFA" stroke-width="1.8" opacity="0.55"/><line x1="17.5" y1="49" x2="46.5" y2="49" stroke="#A78BFA" stroke-width="1.8" opacity="0.55"/><circle cx="32" cy="37" r="3.5" fill="#A78BFA"/><line x1="32" y1="17.5" x2="32" y2="33.5" stroke="#A78BFA" stroke-width="1.4" opacity="0.4"/><line x1="17" y1="46" x2="29" y2="39" stroke="#A78BFA" stroke-width="1.4" opacity="0.4"/><line x1="47" y1="46" x2="35" y2="39" stroke="#A78BFA" stroke-width="1.4" opacity="0.4"/></svg>`),
+};
+
+// ═══════════════════════════════════════════════
+//  COLORS
+// ═══════════════════════════════════════════════
+const C={
+  thinking:'#F59E0B',
+  money:'#22C55E',
+  people:'#EC4899',
+  rules:'#3B82F6',
+  world:'#06B6D4',
+  synthesis:'#A78BFA',
+  center:'#E7D9BC',
+};
+
+// ═══════════════════════════════════════════════
+//  CATEGORIES — 6 layers, sector ∝ repo count
+//  thinking:270(top)  money:341  people:57
+//  rules:122  world:174  synthesis:218
+// ═══════════════════════════════════════════════
+const CATS={
+  thinking:  {label:'L0 · Thinking Tools',      angle:270, sector:60, hubR:'large'},
+  money:     {label:'L1 · Money',               angle:341, sector:82, hubR:'large'},
+  people:    {label:'L2 · People',              angle: 57, sector:70, hubR:'large'},
+  rules:     {label:'L3 · Rules of the Game',   angle:122, sector:60, hubR:'large'},
+  world:     {label:'L4 · Reading the World',   angle:174, sector:44, hubR:'large'},
+  synthesis: {label:'L5 · Synthesis',           angle:218, sector:44, hubR:'large'},
+};
+
+// ═══════════════════════════════════════════════
+//  REPOS — 31
+// ═══════════════════════════════════════════════
+const REPOS=[
+  // ── L0 Thinking Tools ──────────────────────────────────────────────────
+  {id:'prob', cat:'thinking', short:'Probabilistic',   label:'Probabilistic Thinking Deep Dive', icon:IC.thinking, docs:35, url:'https://github.com/iq-phronesis-lab/probabilistic-thinking-deep-dive', desc:'베이즈 업데이트·Base Rate 직관, 기댓값·분산으로 보는 세계, Kelly 기준 유도, 페르미 추정, 시그널 vs 노이즈'},
+  {id:'dec',  cat:'thinking', short:'Decision Theory', label:'Decision Theory Deep Dive',        icon:IC.thinking, docs:34, url:'https://github.com/iq-phronesis-lab/decision-theory-deep-dive',        desc:'좋은 결정 ≠ 좋은 결과 — 기대효용·리스크 회피 곡률, 가역/비가역 결정, 옵션성, 후회 최소화, 결정 일지'},
+  {id:'mm',   cat:'thinking', short:'Mental Models',   label:'Mental Models Deep Dive',          icon:IC.thinking, docs:36, url:'https://github.com/iq-phronesis-lab/mental-models-deep-dive',          desc:'1차/2차 효과·인버전, 한계(Marginal) 사고, 병목 식별, 멱법칙 vs 정규분포 세계관, 지도≠영토'},
+  {id:'bias', cat:'thinking', short:'Cognitive Bias',  label:'Cognitive Bias Deep Dive',         icon:IC.thinking, docs:35, url:'https://github.com/iq-phronesis-lab/cognitive-bias-deep-dive',         desc:'편향은 버그가 아니라 비용 절감 — 손실회피·앵커링·확증편향 메커니즘 분해, 의지가 아닌 시스템으로 막기'},
+  {id:'stat', cat:'thinking', short:'Stats Literacy',  label:'Statistics Literacy Deep Dive',    icon:IC.thinking, docs:33, url:'https://github.com/iq-phronesis-lab/statistics-literacy-deep-dive',    desc:'상관≠인과·심슨의 역설, 생존 편향, 평균 회귀, p-해킹, 기저율과 검진의 역설'},
+  // ── L1 Money ───────────────────────────────────────────────────────────
+  {id:'moni', cat:'money', short:'Money & Interest', label:'Money & Interest Deep Dive',      icon:IC.money, docs:38, url:'https://github.com/iq-phronesis-lab/money-and-interest-deep-dive',    desc:'신용창조 완전 분해(은행은 예금을 빌려주지 않는다), 금리=돈의 가격, 현재가치·할인 유도, 수익률 곡선'},
+  {id:'pf',   cat:'money', short:'Personal Finance', label:'Personal Finance Deep Dive',      icon:IC.money, docs:36, url:'https://github.com/iq-phronesis-lab/personal-finance-deep-dive',      desc:'복리의 수학·72의 법칙 유도, 자산배분·리밸런싱, 보험=리스크의 가격, 한국 세금 구조와 절세의 원리'},
+  {id:'fs',   cat:'money', short:'Fin. Statements',  label:'Financial Statements Deep Dive',  icon:IC.money, docs:35, url:'https://github.com/iq-phronesis-lab/financial-statements-deep-dive',  desc:'3대 재무제표 연결 구조 완전 분해, 발생주의 vs 현금주의(흑자도산), 분식의 흔적 찾기, 비율 분석'},
+  {id:'ue',   cat:'money', short:'Unit Economics',   label:'Unit Economics Deep Dive',        icon:IC.money, docs:33, url:'https://github.com/iq-phronesis-lab/unit-economics-deep-dive',        desc:'CAC/LTV 유도와 함정, 공헌이익, 코호트 분석, 번레이트·런웨이 — 한 명 팔 때마다 버나 잃나'},
+  {id:'val',  cat:'money', short:'Valuation',        label:'Valuation Deep Dive',             icon:IC.money, docs:36, url:'https://github.com/iq-phronesis-lab/valuation-deep-dive',             desc:'DCF 완전 유도, 멀티플=DCF의 압축, VC Method·희석·캡테이블 수학, Term Sheet 조항의 존재 이유'},
+  {id:'mac',  cat:'money', short:'Macro & Cycles',   label:'Macro & Cycles Deep Dive',        icon:IC.money, docs:37, url:'https://github.com/iq-phronesis-lab/macro-cycles-deep-dive',          desc:'부채 사이클·인플레의 실제 메커니즘, 환율 결정, 버블의 해부학(Minsky), 거시→내 사업 전달 경로'},
+  {id:'mkt',  cat:'money', short:'Markets & Inv.',   label:'Markets & Investing Deep Dive',   icon:IC.money, docs:35, url:'https://github.com/iq-phronesis-lab/markets-investing-deep-dive',     desc:'효율시장 vs 행동재무 논쟁, 리스크 프리미엄의 정체, 분산의 공짜 점심 증명, 역사적 버블 케이스'},
+  // ── L2 People ──────────────────────────────────────────────────────────
+  {id:'per', cat:'people', short:'Persuasion',       label:'Persuasion Psychology Deep Dive', icon:IC.people, docs:36, url:'https://github.com/iq-phronesis-lab/persuasion-psychology-deep-dive', desc:'Cialdini 6원리의 진화적 근거, System 1/2 듀얼 프로세스, 프레이밍, 사회적 증거가 역효과 나는 조건'},
+  {id:'pos', cat:'people', short:'Position & Brand', label:'Positioning & Brand Deep Dive',   icon:IC.people, docs:34, url:'https://github.com/iq-phronesis-lab/positioning-brand-deep-dive',     desc:'브랜드=기억 구조, 포지셔닝·인식의 사다리, 카테고리 설계, Distinctive Assets, 차별화의 경제학'},
+  {id:'fg',  cat:'people', short:'Funnel & Growth',  label:'Funnel & Growth Deep Dive',       icon:IC.people, docs:36, url:'https://github.com/iq-phronesis-lab/funnel-growth-deep-dive',         desc:'리텐션 곡선의 수학(복리의 재등장), AARRR 분해, 바이럴 계수 k 유도, A/B 테스트의 통계 함정'},
+  {id:'pr',  cat:'people', short:'Pricing',          label:'Pricing Deep Dive',               icon:IC.people, docs:33, url:'https://github.com/iq-phronesis-lab/pricing-deep-dive',               desc:'가격은 원가가 아니라 심리와 구조 — 지불의사, 가격 차별 3종, 탄력성, SaaS 티어 설계'},
+  {id:'cn',  cat:'people', short:'Copy & Narrative', label:'Copy & Narrative Deep Dive',      icon:IC.people, docs:32, url:'https://github.com/iq-phronesis-lab/copy-narrative-deep-dive',        desc:'스토리 구조의 정보 이론, 헤드라인·리드의 우선순위 설계, 명료함의 경제학, 추상↔구체 사다리'},
+  {id:'neg', cat:'people', short:'Negotiation',      label:'Negotiation Deep Dive',           icon:IC.people, docs:34, url:'https://github.com/iq-phronesis-lab/negotiation-deep-dive',           desc:'BATNA·ZOPA, 분배 vs 통합 협상, 앵커링 실전(인지편향의 응용), 반복게임과 신뢰'},
+  // ── L3 Rules of the Game ───────────────────────────────────────────────
+  {id:'mic', cat:'rules', short:'Microeconomics',  label:'Microeconomics Deep Dive',   icon:IC.rules, docs:37, url:'https://github.com/iq-phronesis-lab/microeconomics-deep-dive',  desc:'한계 혁명 — 수요·공급의 진짜 의미, 시장 실패 3종(외부성·정보 비대칭·공공재), 레몬 시장과 규제의 존재 이유'},
+  {id:'gt',  cat:'rules', short:'Game Theory',     label:'Game Theory Deep Dive',      icon:IC.rules, docs:38, url:'https://github.com/iq-phronesis-lab/game-theory-deep-dive',     desc:'죄수의 딜레마·내쉬 균형, 반복게임과 협력의 진화(Axelrod), 시그널링, 조정 게임·표준 전쟁'},
+  {id:'inc', cat:'rules', short:'Incentive Design',label:'Incentive Design Deep Dive', icon:IC.rules, docs:35, url:'https://github.com/iq-phronesis-lab/incentive-design-deep-dive', desc:'측정하는 순간 망가진다 — Goodhart의 법칙, 주인-대리인 문제, KPI 설계 실패의 해부, 메커니즘 디자인'},
+  {id:'law', cat:'rules', short:'Law for Founders',label:'Law for Founders Deep Dive', icon:IC.rules, docs:36, url:'https://github.com/iq-phronesis-lab/law-for-founders-deep-dive', desc:'계약서의 그 조항은 왜 있나 — 법인·주주간계약, 통신판매업·PG·개인정보보호, IP 전략'},
+  {id:'str', cat:'rules', short:'Strategy & Moats',label:'Strategy & Moats Deep Dive', icon:IC.rules, docs:38, url:'https://github.com/iq-phronesis-lab/strategy-moats-deep-dive',   desc:'해자 7종의 메커니즘(네트워크 효과·전환비용·규모의 경제), Porter 5 Forces의 미시경제 뿌리, Aggregation Theory'},
+  // ── L4 Reading the World ───────────────────────────────────────────────
+  {id:'eh',   cat:'world', short:'Econ. History',   label:'Economic History Deep Dive',      icon:IC.world, docs:36, url:'https://github.com/iq-phronesis-lab/economic-history-deep-dive',     desc:'왜 산업혁명은 영국이었나, 대공황·금본위, 일본 버블, 한국 발전 모델, 금융위기 해부'},
+  {id:'crf',  cat:'world', short:'Rise & Fall',     label:'Corporate Rise & Fall Deep Dive', icon:IC.world, docs:34, url:'https://github.com/iq-phronesis-lab/corporate-rise-fall-deep-dive',  desc:'코닥은 디지털카메라를 발명하고도 왜 죽었나 — 노키아·인텔·스탠다드오일·아마존 흥망 케이스'},
+  {id:'tech', cat:'world', short:'Tech Adoption',   label:'Tech Adoption Deep Dive',         icon:IC.world, docs:32, url:'https://github.com/iq-phronesis-lab/tech-adoption-deep-dive',        desc:'S-커브·확산 곡선의 구조, 범용기술의 역사(전기→인터넷→AI), 하이프 사이클, 왜 어떤 기술은 이기나'},
+  {id:'geo',  cat:'world', short:'Geopolitics',     label:'Geopolitics Deep Dive',           icon:IC.world, docs:33, url:'https://github.com/iq-phronesis-lab/geopolitics-deep-dive',          desc:'반도체는 왜 지정학인가, 에너지·해상로·공급망, 무역의 구조, 한국의 좌표'},
+  // ── L5 Synthesis ───────────────────────────────────────────────────────
+  {id:'ie',  cat:'synthesis', short:'Incentives',  label:'Incentives Everywhere',     icon:IC.synthesis, docs:null, url:'https://github.com/iq-phronesis-lab/incentives-everywhere',     desc:'가격(L1) ↔ KPI(L3) ↔ 바이럴 보상(L2) ↔ 제도(L3) ↔ 제국의 흥망(L4) — 전부 인센티브의 변주'},
+  {id:'ce',  cat:'synthesis', short:'Compounding', label:'Compounding Everywhere',    icon:IC.synthesis, docs:null, url:'https://github.com/iq-phronesis-lab/compounding-everywhere',    desc:'자본 복리 ↔ 리텐션 ↔ 신뢰 ↔ 학습 ↔ 기술 부채 — 지수함수의 동형성'},
+  {id:'fl',  cat:'synthesis', short:'Feedback Loops', label:'Feedback Loops Everywhere', icon:IC.synthesis, docs:null, url:'https://github.com/iq-phronesis-lab/feedback-loops-everywhere', desc:'뱅크런·버블 ↔ 플라이휠·네트워크 효과 ↔ 바이럴 — 양/음 피드백의 동형성'},
+  {id:'lev', cat:'synthesis', short:'Leverage',    label:'Leverage Everywhere',       icon:IC.synthesis, docs:null, url:'https://github.com/iq-phronesis-lab/leverage-everywhere',       desc:'재무 레버리지 ↔ 코드·미디어 레버리지 ↔ 비대칭 베팅·옵션성 ↔ 멱법칙'},
+];
+
+// ═══════════════════════════════════════════════
+//  LAYOUT
+// ═══════════════════════════════════════════════
+const W=3200,H=2400,CX=W/2,CY=H/2;
+const MIN_DIM=Math.min(W,H);
+const HUB_D=330;
+const NODE_R=16;
+function rad(d){return d*Math.PI/180;}
+
+function buildGraph(){
+  const nodes=[],links=[],byId={};
+  const cn={id:'center',type:'center',x:CX,y:CY};
+  nodes.push(cn);byId['center']=cn;
+
+  const HUB_D_LARGE = 380;
+  const HUB_D_SMALL = 220;
+  const REPO_R_MIN  = 480;
+  const REPO_R_MAX  = 660;
+  const FAN_RATIO   = 0.90;
+
+  Object.entries(CATS).forEach(([cat,meta])=>{
+    const hubD = meta.hubR==='small' ? HUB_D_SMALL : HUB_D_LARGE;
+    const hr=rad(meta.angle), hx=CX+hubD*Math.cos(hr), hy=CY+hubD*Math.sin(hr);
+    const hId='hub-'+cat;
+    const hub={id:hId,type:'hub',cat,label:meta.label,x:hx,y:hy};
+    nodes.push(hub);byId[hId]=hub;
+    links.push({s:'center',t:hId,hub:true});
+
+    const reps=REPOS.filter(r=>r.cat===cat);
+    const n=reps.length;
+    if(n===0) return;
+
+    const fan     = meta.sector * FAN_RATIO;
+    const fanStep = n>1 ? fan/(n-1) : 0;
+
+    const repoDistSingle = (REPO_R_MIN+REPO_R_MAX)/2;
+
+    reps.forEach((repo,i)=>{
+      let dist;
+      if(meta.hubR==='small'){
+        dist = repoDistSingle * 0.48;
+      } else {
+        const t = n>1 ? i/(n-1) : 0.5;
+        dist = REPO_R_MIN * Math.pow(REPO_R_MAX/REPO_R_MIN, t);
+      }
+      const repoAngle = meta.angle - fan/2 + i*fanStep;
+      const rr = rad(repoAngle);
+      const node={...repo,type:'repo',x:hx+dist*Math.cos(rr),y:hy+dist*Math.sin(rr)};
+      nodes.push(node);byId[repo.id]=node;
+      links.push({s:hId,t:repo.id,hub:false,cat});
+    });
+  });
+  return{nodes,links,byId};
+}
+const{nodes,links,byId}=buildGraph();
+
+// ═══════════════════════════════════════════════
+//  SVG SETUP
+// ═══════════════════════════════════════════════
+const svg=d3.select('#graph').attr('viewBox','637 359 1884 1880');
+const root=svg.append('g');
+const zoom=d3.zoom().scaleExtent([.08,4.0]).on('zoom',e=>root.attr('transform',e.transform));
+svg.call(zoom);
+
+// defs
+const defs=svg.append('defs');
+const rg=defs.append('radialGradient').attr('id','cglow').attr('cx','50%').attr('cy','50%').attr('r','50%');
+rg.append('stop').attr('offset','0%').attr('stop-color','#E7D9BC').attr('stop-opacity',.14);
+rg.append('stop').attr('offset','100%').attr('stop-color','#E7D9BC').attr('stop-opacity',0);
+
+const ag=defs.append('radialGradient').attr('id','aurora-grad').attr('cx','50%').attr('cy','50%').attr('r','50%');
+ag.append('stop').attr('offset','0%').attr('stop-color','#ffffff').attr('stop-opacity',.04);
+ag.append('stop').attr('offset','60%').attr('stop-color','#ffffff').attr('stop-opacity',.015);
+ag.append('stop').attr('offset','100%').attr('stop-color','#ffffff').attr('stop-opacity',0);
+
+const af=defs.append('filter').attr('id','aurora-blur').attr('x','-50%').attr('y','-50%').attr('width','200%').attr('height','200%');
+af.append('feGaussianBlur').attr('in','SourceGraphic').attr('stdDeviation','22');
+
+Object.keys(C).forEach(k=>{
+  const f=defs.append('filter').attr('id',`gl-${k}`).attr('x','-80%').attr('y','-80%').attr('width','260%').attr('height','260%');
+  f.append('feGaussianBlur').attr('in','SourceGraphic').attr('stdDeviation','7').attr('result','blur');
+  const m=f.append('feMerge');
+  m.append('feMergeNode').attr('in','blur');
+  m.append('feMergeNode').attr('in','SourceGraphic');
+});
+
+REPOS.forEach(r=>{defs.append('clipPath').attr('id','clip-'+r.id).append('circle').attr('r',NODE_R-2);});
+
+// ── System depth rings ────────────────────────────
+const depthG=root.append('g')
+  .attr('class','system-depth')
+  .attr('pointer-events','none')
+  .attr('opacity',0);
+
+function arcPath(cx,cy,r,a0,a1){
+  const x0=cx+r*Math.cos(a0), y0=cy+r*Math.sin(a0);
+  const x1=cx+r*Math.cos(a1), y1=cy+r*Math.sin(a1);
+  const large=Math.abs(a1-a0)>Math.PI?1:0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+[136,224,332,480,660,860,1040].forEach((r,i)=>{
+  depthG.append('circle')
+    .attr('cx',CX).attr('cy',CY).attr('r',r)
+    .attr('fill','none')
+    .attr('stroke','#E7D9BC')
+    .attr('stroke-width',i<3?.8:.6)
+    .attr('stroke-opacity',i<3?.08:.045)
+    .attr('stroke-dasharray',i%2?'3,12':'1,18')
+    .attr('vector-effect','non-scaling-stroke');
+});
+
+depthG.append('line')
+  .attr('x1',CX-1080).attr('y1',CY).attr('x2',CX+1080).attr('y2',CY)
+  .attr('stroke','#E7D9BC').attr('stroke-opacity',.045).attr('stroke-width',.7)
+  .attr('stroke-dasharray','8,18').attr('vector-effect','non-scaling-stroke');
+depthG.append('line')
+  .attr('x1',CX).attr('y1',CY-1080).attr('x2',CX).attr('y2',CY+1080)
+  .attr('stroke','#E7D9BC').attr('stroke-opacity',.045).attr('stroke-width',.7)
+  .attr('stroke-dasharray','8,18').attr('vector-effect','non-scaling-stroke');
+
+for(let i=0;i<96;i++){
+  const a=rad(i*3.75);
+  const r0=i%8===0?894:910;
+  const r1=928;
+  depthG.append('line')
+    .attr('x1',CX+r0*Math.cos(a)).attr('y1',CY+r0*Math.sin(a))
+    .attr('x2',CX+r1*Math.cos(a)).attr('y2',CY+r1*Math.sin(a))
+    .attr('stroke','#E7D9BC').attr('stroke-opacity',i%8===0?.12:.045)
+    .attr('stroke-width',i%8===0?.9:.55)
+    .attr('vector-effect','non-scaling-stroke');
+}
+
+Object.entries(CATS).forEach(([cat,meta])=>{
+  const col=C[cat];
+  const a=rad(meta.angle);
+  const spread=rad(Math.max(10,meta.sector*.62));
+  depthG.append('path')
+    .attr('d',arcPath(CX,CY,meta.hubR==='small'?610:760,a-spread/2,a+spread/2))
+    .attr('fill','none')
+    .attr('stroke',col)
+    .attr('stroke-opacity',.16)
+    .attr('stroke-width',1.2)
+    .attr('stroke-linecap','round')
+    .attr('vector-effect','non-scaling-stroke');
+  depthG.append('line')
+    .attr('x1',CX+110*Math.cos(a)).attr('y1',CY+110*Math.sin(a))
+    .attr('x2',CX+930*Math.cos(a)).attr('y2',CY+930*Math.sin(a))
+    .attr('stroke',col)
+    .attr('stroke-opacity',.055)
+    .attr('stroke-width',.75)
+    .attr('stroke-dasharray','7,13')
+    .attr('vector-effect','non-scaling-stroke');
+});
+
+depthG.transition().duration(1400).delay(850).attr('opacity',1);
+
+// ── Aurora ──────────────────────────────────────
+const auroraGroup=root.append('g');
+const aurora=auroraGroup.append('circle')
+  .attr('r',120).attr('fill','url(#aurora-grad)')
+  .attr('filter','url(#aurora-blur)')
+  .attr('opacity',0).attr('pointer-events','none');
+
+// ── Edges ───────────────────────────────────────
+const baseEdgeG=root.append('g');
+baseEdgeG.selectAll('line').data(links).join('line')
+  .attr('x1',d=>byId[d.s].x).attr('y1',d=>byId[d.s].y)
+  .attr('x2',d=>byId[d.t].x).attr('y2',d=>byId[d.t].y)
+  .attr('stroke',d=>{const n=byId[d.t];return n.cat?C[n.cat]:C.center;})
+  .attr('stroke-width',d=>d.hub?1.4:1.0)
+  .attr('stroke-opacity',d=>d.hub?.45:.35)
+  .attr('stroke-dasharray',d=>d.hub?'none':'5,4')
+  .style('opacity',0).transition().duration(1200).delay(600).style('opacity',1);
+
+const flowEdgeG=root.append('g').attr('pointer-events','none');
+
+// ── Node groups ─────────────────────────────────
+const nodeG=root.append('g').selectAll('g').data(nodes).join('g')
+  .attr('transform',d=>`translate(${d.x},${d.y})`);
+
+const rippleG=root.append('g').attr('pointer-events','none');
+
+nodeG.each(function(d){
+  const g=d3.select(this);
+  const col=d.type==='center'?C.center:C[d.cat];
+  const gid=d.type==='center'?'center':d.cat;
+
+  // ── CENTER ──────────────────────────────────
+  if(d.type==='center'){
+    g.append('circle').attr('r',75).attr('fill','url(#cglow)');
+    g.append('circle').attr('r',56).attr('fill','none').attr('stroke',col).attr('stroke-opacity',.1).attr('stroke-width',1).attr('stroke-dasharray','4,7');
+    g.append('circle').attr('r',44).attr('fill','rgba(231,217,188,.05)').attr('stroke',col).attr('stroke-opacity',.42).attr('stroke-width',1.5).attr('filter',`url(#gl-center)`);
+    g.append('text').attr('y',-6).attr('text-anchor','middle').attr('font-family','Bebas Neue,sans-serif').attr('font-size','21px').attr('letter-spacing','5px').attr('fill',col).attr('opacity',.88).text('IQ');
+    g.append('text').attr('y',14).attr('text-anchor','middle').attr('font-family','Bebas Neue,sans-serif').attr('font-size','21px').attr('letter-spacing','5px').attr('fill',col).attr('opacity',.88).text('LAB');
+    g.append('text').attr('y',31).attr('text-anchor','middle').attr('font-family','JetBrains Mono,monospace').attr('font-size','7.5px').attr('letter-spacing','3px').attr('fill',col).attr('opacity',.3).text('IQ PHRONESIS LAB');
+
+  // ── HUB ─────────────────────────────────────
+  } else if(d.type==='hub'){
+    g.append('circle').attr('class','hub-pulse-ring').attr('r',27)
+      .attr('fill','none').attr('stroke',col)
+      .attr('stroke-width',1.2).attr('stroke-opacity',0)
+      .attr('pointer-events','none');
+    const dur1=(9+Math.random()*6).toFixed(1)+'s';
+    const dur2=(14+Math.random()*8).toFixed(1)+'s';
+    g.append('ellipse').attr('class','hub-orbit-a').attr('rx',36).attr('ry',11)
+      .attr('fill','none').attr('stroke',col).attr('stroke-width',.8)
+      .attr('stroke-opacity',.28).attr('stroke-dasharray','3,5')
+      .style('--od',dur1).attr('pointer-events','none');
+    g.append('ellipse').attr('class','hub-orbit-b').attr('rx',28).attr('ry',9)
+      .attr('fill','none').attr('stroke',col).attr('stroke-width',.6)
+      .attr('stroke-opacity',.18).attr('stroke-dasharray','2,7')
+      .style('--od2',dur2).attr('pointer-events','none');
+    g.append('circle').attr('r',27).attr('fill',col+'16')
+      .attr('stroke',col).attr('stroke-opacity',.6).attr('stroke-width',1.4)
+      .attr('filter',`url(#gl-${gid})`);
+    const shorts={thinking:'L0 Think',money:'L1 Money',people:'L2 People',rules:'L3 Rules',world:'L4 World',synthesis:'L5 Syn'};
+    g.append('text').attr('y',44).attr('text-anchor','middle')
+      .attr('font-family','JetBrains Mono,monospace').attr('font-size','9.5px')
+      .attr('letter-spacing','1.5px').attr('fill',col).attr('opacity',.72)
+      .text(shorts[d.cat]||d.cat);
+
+  // ── REPO NODE ────────────────────────────────
+  } else {
+    const r=NODE_R;
+    g.append('circle').attr('class','prox-ring').attr('r',r+7)
+      .attr('fill','none').attr('stroke',col)
+      .attr('stroke-width',1.5).attr('stroke-opacity',0)
+      .attr('pointer-events','none');
+    g.append('circle').attr('class','hover-ring').attr('r',r+14)
+      .attr('fill','none').attr('stroke',col)
+      .attr('stroke-width',1).attr('stroke-opacity',0)
+      .attr('pointer-events','none');
+    g.append('circle').attr('class','node-body').attr('r',r)
+      .attr('fill',col+'22').attr('stroke',col)
+      .attr('stroke-opacity',.55).attr('stroke-width',1.3);
+    if(d.icon){
+      g.append('image').attr('href',d.icon)
+        .attr('x',-(r-2)).attr('y',-(r-2))
+        .attr('width',(r-2)*2).attr('height',(r-2)*2)
+        .attr('clip-path',`url(#clip-${d.id})`)
+        .attr('opacity',.65).attr('preserveAspectRatio','xMidYMid meet');
+    }
+    const hub=byId['hub-'+d.cat];
+    const dx=d.x-hub.x,dy=d.y-hub.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+    const nx=dx/len,ny=dy/len;
+    const lx=nx*(r+7),ly=ny*(r+7);
+    const anchor=Math.abs(nx)<.22?'middle':(nx>0?'start':'end');
+    g.append('text').attr('class','node-label').attr('x',lx).attr('y',ly+4)
+      .attr('text-anchor',anchor)
+      .attr('font-family','JetBrains Mono,monospace').attr('font-size','9px')
+      .attr('fill',col).attr('opacity',.72).text(d.short);
+    g.style('cursor','pointer')
+      .on('mouseenter',function(e,nd){ onNodeEnter(e,nd,g); showTT(e,nd); })
+      .on('mousemove',moveTT)
+      .on('mouseleave',function(e,nd){ onNodeLeave(nd,g); hideTT(); })
+      .on('click',(e,nd)=>{ spawnRipple(nd); if(nd.url)window.open(nd.url,'_blank'); })
+      ;
+  }
+});
+
+nodeG.style('opacity',0).transition().duration(800).delay((d,i)=>300+i*18).style('opacity',1);
+
+// ═══════════════════════════════════════════════
+//  HUB PULSE
+// ═══════════════════════════════════════════════
+function animHubPulse(){
+  nodeG.filter(d=>d.type==='hub').each(function(d){
+    const ring=d3.select(this).select('.hub-pulse-ring');
+    const col=C[d.cat];
+    const delay=Math.random()*3000;
+    function pulse(){
+      ring.attr('r',27).attr('stroke-opacity',.55)
+        .transition().duration(1800+Math.random()*600).ease(d3.easeSinOut)
+        .attr('r',56).attr('stroke-opacity',0)
+        .on('end',()=>setTimeout(pulse,600+Math.random()*1200));
+    }
+    setTimeout(pulse,delay);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  HOVER EFFECTS
+// ═══════════════════════════════════════════════
+let activeNode=null;
+
+function onNodeEnter(e,nd,g){
+  if(rmOpen) return;
+  activeNode=nd.id;
+  const col=C[nd.cat];
+
+  g.transition().duration(180).ease(d3.easeBackOut.overshoot(1.6))
+    .attr('transform',`translate(${nd.x},${nd.y}) scale(1.55)`);
+
+  g.select('.node-body')
+    .attr('stroke-opacity',1)
+    .attr('filter',`url(#gl-${nd.cat})`)
+    .attr('fill', col+'55')
+    .attr('stroke-width', 2);
+
+  g.select('image').attr('opacity',1);
+
+  g.select('.prox-ring')
+    .attr('stroke-opacity',.9)
+    .attr('stroke-width', 2)
+    .attr('r', NODE_R+8);
+
+  g.select('.hover-ring')
+    .attr('stroke-opacity',.55)
+    .attr('r', NODE_R+20);
+
+  const hubSel = nodeG.filter(d=>d.id==='hub-'+nd.cat);
+  hubSel.select('circle:last-of-type')
+    .attr('stroke-opacity',1)
+    .attr('filter',`url(#gl-${nd.cat})`);
+
+  const hub=byId['hub-'+nd.cat];
+  flowEdgeG.selectAll('*').remove();
+  if(hub){
+    flowEdgeG.append('line').attr('class','flow-edge')
+      .attr('x1',hub.x).attr('y1',hub.y).attr('x2',nd.x).attr('y2',nd.y)
+      .attr('stroke',col).attr('stroke-width',2.8).attr('stroke-opacity',.95)
+      .attr('stroke-dasharray','10,6');
+    flowEdgeG.append('line').attr('class','flow-edge')
+      .attr('x1',CX).attr('y1',CY).attr('x2',hub.x).attr('y2',hub.y)
+      .attr('stroke',col).attr('stroke-width',1.8).attr('stroke-opacity',.55)
+      .attr('stroke-dasharray','6,5');
+    flowEdgeG.append('circle')
+      .attr('cx',hub.x).attr('cy',hub.y).attr('r',32)
+      .attr('fill','none').attr('stroke',col)
+      .attr('stroke-width',.8).attr('stroke-opacity',.3)
+      .attr('filter',`url(#gl-${nd.cat})`);
+  }
+
+  nodeG.each(function(dd){
+    if(dd.type==='repo' && dd.cat!==nd.cat){
+      d3.select(this).transition().duration(200).style('opacity',.12);
+    }
+    if(dd.type==='hub' && dd.cat!==nd.cat){
+      d3.select(this).transition().duration(200).style('opacity',.15);
+    }
+  });
+
+  document.querySelectorAll('.li').forEach(el=>{
+    el.style.opacity=(el.dataset.cat===nd.cat)?'1':'0.15';
+  });
+}
+
+function onNodeLeave(nd,g){
+  activeNode=null;
+  const col=C[nd.cat];
+
+  g.transition().duration(220).ease(d3.easeCubicOut)
+    .attr('transform',`translate(${nd.x},${nd.y}) scale(1)`);
+  g.select('.node-body')
+    .attr('r',NODE_R).attr('stroke-opacity',.55)
+    .attr('filter',null).attr('fill',col+'22').attr('stroke-width',1.3);
+  g.select('image').attr('opacity',.65);
+  g.select('.prox-ring').attr('stroke-opacity',0).attr('r',NODE_R+7).attr('stroke-width',1.5);
+  g.select('.hover-ring').attr('stroke-opacity',0).attr('r',NODE_R+14);
+
+  flowEdgeG.selectAll('*').remove();
+
+  nodeG.each(function(dd){
+    d3.select(this).transition().duration(250).style('opacity',1);
+  });
+  document.querySelectorAll('.li').forEach(el=>el.style.opacity='1');
+
+  const hubSel=nodeG.filter(d=>d.id==='hub-'+nd.cat);
+  hubSel.select('circle:last-of-type').attr('stroke-opacity',.6).attr('filter',`url(#gl-${nd.cat})`);
+}
+
+function spawnRipple(nd){
+  const col=C[nd.cat];
+  const waves=[
+    {delay:0,   r0:NODE_R+2, r1:NODE_R+65, dur:650, w:2.2, op:.95},
+    {delay:110, r0:NODE_R+2, r1:NODE_R+90, dur:800, w:1.5, op:.7},
+    {delay:220, r0:NODE_R+2, r1:NODE_R+120,dur:950, w:1.0, op:.5},
+  ];
+  waves.forEach(wave=>{
+    setTimeout(()=>{
+      const ring=rippleG.append('circle')
+        .attr('cx',nd.x).attr('cy',nd.y).attr('r',wave.r0)
+        .attr('fill','none').attr('stroke',col)
+        .attr('stroke-width',wave.w).attr('stroke-opacity',wave.op);
+      ring.transition().duration(wave.dur).ease(d3.easeCubicOut)
+        .attr('r',wave.r1).attr('stroke-opacity',0)
+        .on('end',()=>ring.remove());
+    }, wave.delay);
+  });
+  const flash=rippleG.append('circle')
+    .attr('cx',nd.x).attr('cy',nd.y).attr('r',NODE_R-2)
+    .attr('fill',col).attr('opacity',.35);
+  flash.transition().duration(300).ease(d3.easeCubicOut)
+    .attr('r',NODE_R+4).attr('opacity',0)
+    .on('end',()=>flash.remove());
+}
+
+// ═══════════════════════════════════════════════
+//  PROXIMITY GLOW
+// ═══════════════════════════════════════════════
+const cursorLight=document.getElementById('cursor-light');
+let mouseRootX=CX,mouseRootY=CY,mouseProxRoot=250,mouseAuroraRoot=130;
+
+function screenToRootPoint(clientX,clientY){
+  const svgEl=svg.node();
+  const rootEl=root.node();
+  const ctm=rootEl.getScreenCTM();
+  if(ctm){
+    const pt=svgEl.createSVGPoint();
+    pt.x=clientX;pt.y=clientY;
+    const p=pt.matrixTransform(ctm.inverse());
+    return{x:p.x,y:p.y};
+  }
+  const p=d3.pointer({clientX,clientY},rootEl);
+  return{x:p[0],y:p[1]};
+}
+
+function screenDistanceToRootUnits(clientX,clientY,px){
+  const a=screenToRootPoint(clientX,clientY);
+  const b=screenToRootPoint(clientX+px,clientY);
+  return Math.hypot(b.x-a.x,b.y-a.y)||px;
+}
+
+function showPointerEffects(e){
+  const p=screenToRootPoint(e.clientX,e.clientY);
+  mouseRootX=p.x;
+  mouseRootY=p.y;
+  mouseProxRoot=screenDistanceToRootUnits(e.clientX,e.clientY,245);
+  mouseAuroraRoot=screenDistanceToRootUnits(e.clientX,e.clientY,150);
+  aurora
+    .attr('cx',mouseRootX)
+    .attr('cy',mouseRootY)
+    .attr('r',mouseAuroraRoot)
+    .attr('opacity',rmOpen?0:.95);
+  if(cursorLight){
+    cursorLight.style.left=e.clientX+'px';
+    cursorLight.style.top=e.clientY+'px';
+    cursorLight.style.opacity=rmOpen?'0':'1';
+  }
+}
+
+function hidePointerEffects(){
+  aurora.attr('opacity',0);
+  if(cursorLight) cursorLight.style.opacity='0';
+}
+
+svg.on('pointermove.prox',showPointerEffects);
+svg.on('pointerleave.prox',hidePointerEffects);
+
+
+function proxLoop(){
+  if(!activeNode && !rmOpen){
+    const PROX=mouseProxRoot;
+    nodeG.each(function(d){
+      if(d.type!=='repo') return;
+      const dx=d.x-mouseRootX, dy=d.y-mouseRootY;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<PROX){
+        const t=Math.pow(1-dist/PROX, 1.8);
+        const col=C[d.cat];
+        d3.select(this).select('.node-body')
+          .attr('stroke-opacity', .55+t*.65)
+          .attr('r', NODE_R+t*4)
+          .attr('fill', col+(Math.round(t*50).toString(16).padStart(2,'0')))
+          .attr('filter', t>.25 ? `url(#gl-${d.cat})` : null);
+        d3.select(this).select('.prox-ring')
+          .attr('stroke-opacity', t*.75)
+          .attr('r', NODE_R+7+t*7);
+        d3.select(this).select('image')
+          .attr('opacity', .65+t*.35);
+      } else {
+        d3.select(this).select('.node-body')
+          .attr('stroke-opacity',.55).attr('r',NODE_R)
+          .attr('fill',C[d.cat]+'22').attr('filter',null);
+        d3.select(this).select('.prox-ring')
+          .attr('stroke-opacity',0).attr('r',NODE_R+7);
+        d3.select(this).select('image').attr('opacity',.65);
+      }
+    });
+  }
+  requestAnimationFrame(proxLoop);
+}
+
+// ═══════════════════════════════════════════════
+//  DEPTH PARALLAX
+// ═══════════════════════════════════════════════
+let tRx=0,tRy=0,cRx=0,cRy=0;
+const graphInner=document.getElementById('graph-inner');
+document.addEventListener('mousemove',e=>{
+  tRx=(e.clientY/innerHeight-.5)*-16;
+  tRy=(e.clientX/innerWidth-.5)*16;
+});
+document.addEventListener('mouseleave',()=>{tRx=0;tRy=0;});
+function tiltLoop(){
+  cRx+=(tRx-cRx)*.055;
+  cRy+=(tRy-cRy)*.055;
+  document.documentElement.style.setProperty('--depth-far-x',(cRy*.35).toFixed(2)+'px');
+  document.documentElement.style.setProperty('--depth-far-y',(cRx*.35).toFixed(2)+'px');
+  document.documentElement.style.setProperty('--depth-near-x',(cRy*-.16).toFixed(2)+'px');
+  document.documentElement.style.setProperty('--depth-near-y',(cRx*-.16).toFixed(2)+'px');
+  if(graphInner) graphInner.style.transform='translateZ(0)';
+  requestAnimationFrame(tiltLoop);
+}
+
+// ═══════════════════════════════════════════════
+//  TOOLTIP
+// ═══════════════════════════════════════════════
+const tt=document.getElementById('tt');
+function showTT(e,d){
+  if(innerWidth<=768) return;
+  const col=C[d.cat]||'';
+  document.getElementById('tt-cat').style.color=col;
+  document.getElementById('tt-cat').textContent=CATS[d.cat]?.label||'';
+  document.getElementById('tt-name').textContent=d.label;
+  document.getElementById('tt-desc').textContent=d.desc||'';
+  document.getElementById('tt-docs').textContent=d.docs?`📄 ${d.docs}개 문서`:'';
+  const lnk=document.getElementById('tt-link');lnk.href=d.url||'#';lnk.style.color=col;
+  moveTT(e);tt.style.opacity='1';
+}
+function moveTT(e){
+  let x=e.clientX+18,y=e.clientY-8;
+  if(x+278>innerWidth)x=e.clientX-278-10;
+  if(y+200>innerHeight)y=e.clientY-200;
+  tt.style.left=x+'px';tt.style.top=y+'px';
+}
+function hideTT(){tt.style.opacity='0';}
+
+// ═══════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════
+// ── INTRO CANVAS: 파티클 + 웜홀 링 ─────────────────────────────────────
+(function(){
+  const ic = document.getElementById('intro-canvas');
+  if(!ic) return;
+  const ctx = ic.getContext('2d');
+  const orbEl = document.querySelector('.intro-orb');
+  let W, H, particles=[], rings=[], focal={x:0,y:0};
+  let raf;
+
+  function resize(){
+    const dpr=Math.min(devicePixelRatio||1,2);
+    W = innerWidth;
+    H = innerHeight;
+    ic.width  = Math.floor(W*dpr);
+    ic.height = Math.floor(H*dpr);
+    ic.style.width = W+'px';
+    ic.style.height = H+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    updateFocal();
+    const nextMax=Math.min(Math.max(W,H)*0.62,760);
+    rings.forEach((ring,i)=>{ ring.maxR=nextMax+i*14; });
+  }
+
+  function updateFocal(){
+    if(!orbEl){
+      focal={x:W/2,y:H*0.38};
+      return;
+    }
+    const rect=orbEl.getBoundingClientRect();
+    focal={
+      x:rect.left+rect.width/2,
+      y:rect.top+rect.height/2
+    };
+  }
+
+  function spawnParticles(){
+    particles = Array.from({length:180}, ()=>({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*1.4+0.2,
+      a: Math.random()*0.6+0.05,
+      da:(Math.random()-0.5)*0.004,
+      vx:(Math.random()-0.5)*0.15,
+      vy:(Math.random()-0.5)*0.15,
+    }));
+    rings = Array.from({length:7}, (_,i)=>({
+      baseR: 46+i*31,
+      r: 46+i*58,
+      maxR: Math.min(Math.max(W,H)*0.62,760)+i*14,
+      baseA: 0.32-i*0.025,
+      a: 0.32-i*0.025,
+      speed: 0.72+i*0.14,
+      hue: i%3,
+    }));
+  }
+
+  function drawFrame(){
+    ctx.clearRect(0,0,W,H);
+    updateFocal();
+    const cx=focal.x, cy=focal.y;
+
+    // 중심 글로우
+    const grd = ctx.createRadialGradient(cx,cy,0,cx,cy,260);
+    grd.addColorStop(0,'rgba(231,217,188,0.08)');
+    grd.addColorStop(0.36,'rgba(245,158,11,0.035)');
+    grd.addColorStop(1,'transparent');
+    ctx.fillStyle=grd;
+    ctx.beginPath();ctx.arc(cx,cy,260,0,Math.PI*2);ctx.fill();
+
+    // 정렬된 웜홀 링
+    rings.forEach(ring=>{
+      ctx.beginPath();
+      ctx.setLineDash(ring.hue===0?[1,10]:ring.hue===1?[5,16]:[]);
+      ctx.arc(cx, cy, ring.r, 0, Math.PI*2);
+      const tone=ring.hue===0?'231,217,188':ring.hue===1?'245,158,11':'167,139,250';
+      ctx.strokeStyle=`rgba(${tone},${ring.a.toFixed(3)})`;
+      ctx.lineWidth=ring.hue===0?0.7:0.5;
+      ctx.stroke();
+      ring.r += ring.speed;
+      ring.a *= 0.985;
+      if(ring.r > ring.maxR || ring.a<0.012){
+        ring.r = ring.baseR;
+        ring.a = ring.baseA;
+      }
+    });
+    ctx.setLineDash([]);
+
+    // 오브를 감싸는 얇은 3차원 궤도감
+    const t=performance.now()*0.001;
+    ctx.save();
+    ctx.translate(cx,cy);
+    [0,1,2].forEach(i=>{
+      ctx.rotate(t*(i%2?-0.08:0.06)+i*0.72);
+      ctx.beginPath();
+      ctx.ellipse(0,0,170+i*34,44+i*10,0,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(231,217,188,${(0.06-i*0.012).toFixed(3)})`;
+      ctx.lineWidth=0.6;
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // 스타 파티클
+    particles.forEach(p=>{
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${Math.max(0.02,Math.min(0.7,p.a)).toFixed(2)})`;
+      ctx.fill();
+      p.a+=p.da; if(p.a>0.7||p.a<0.02)p.da*=-1;
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+    });
+    raf = requestAnimationFrame(drawFrame);
+  }
+
+  resize();
+  spawnParticles();
+  drawFrame();
+  addEventListener('resize', resize);
+
+  window._stopIntroCanvas = ()=>{ cancelAnimationFrame(raf); };
+})();
+
+// ── BOOT ─────────────────────────────────────────────────────────────────
+setTimeout(()=>{
+  animHubPulse();
+  proxLoop();
+  tiltLoop();
+  const intro = document.getElementById('intro');
+  const delay = 600;
+  setTimeout(()=>{
+    if(window._stopIntroCanvas) window._stopIntroCanvas();
+    intro.style.opacity='0';
+    setTimeout(()=>intro.remove(), 1200);
+  }, delay);
+}, 1800);
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ROADMAP PANEL — L0 → L5 학습 경로
+// ═══════════════════════════════════════════════════════════════════════════
+
+const ROADMAP_LEVELS = [
+  {
+    id: 1,
+    name: 'Layer 0 — Thinking Tools',
+    subtitle: '판단의 운영체제',
+    color: '#F59E0B',
+    repos: ['prob','dec','mm','bias','stat'],
+    tip: '모든 레이어가 다시 가져다 쓰는 사고의 원자재. 모든 판단이 여기서 출발한다.'
+  },
+  {
+    id: 2,
+    name: 'Layer 1 — Money',
+    subtitle: '돈의 언어: 개인 → 기업 → 거시 → 시장',
+    color: '#22C55E',
+    repos: ['moni','pf','fs','ue','val','mac','mkt'],
+    tip: '같은 할인·복리의 원리가 개인의 지갑부터 거시 사이클까지, 스케일만 바꿔 반복된다.'
+  },
+  {
+    id: 3,
+    name: 'Layer 2 — People',
+    subtitle: '사람을 움직이는 법',
+    color: '#EC4899',
+    repos: ['per','pos','fg','pr','cn','neg'],
+    tip: '마케팅·세일즈·협상은 별개 분야가 아니라, 사람의 마음을 움직이는 하나의 메커니즘의 변주.'
+  },
+  {
+    id: 4,
+    name: 'Layer 3 — Rules of the Game',
+    subtitle: '시장 · 게임이론 · 제도 · 법 · 전략',
+    color: '#3B82F6',
+    repos: ['mic','gt','inc','law','str'],
+    tip: '결과를 만드는 것은 개인의 선택이 아니라 게임의 구조. 규칙과 인센티브를 설계자의 눈으로.'
+  },
+  {
+    id: 5,
+    name: 'Layer 4 — Reading the World',
+    subtitle: '역사 · 기업 흥망 · 기술 · 지정학',
+    color: '#06B6D4',
+    repos: ['eh','crf','tech','geo'],
+    tip: '역사는 교양이 아니라 이론의 사례 데이터베이스. 원리가 검증된(혹은 무너진) 기록.'
+  },
+  {
+    id: 6,
+    name: 'Layer 5 — Synthesis',
+    subtitle: '레이어를 가로지르는 본질',
+    color: '#A78BFA',
+    repos: ['ie','ce','fl','lev'],
+    tip: '하나의 모델이 돈·사람·제도·역사에서 반복해서 나타남을 회수한다. 이 연구소의 무기.'
+  },
+];
+
+function getRepoById(id) {
+  return REPOS.find(r => r.id === id);
+}
+
+// ── 패널 상태 ──────────────────────────────────────────────────────────────
+let rmOpen = false;
+let rmHighlightedId = null;
+let rmActiveLevel = null;
+
+// ── 마인드맵 연동: 노드 하이라이트 ───────────────────────────────────────
+function rmHighlightNode(repoId) {
+  rmHighlightedId = repoId;
+  const nd = byId[repoId];
+  if (!nd) return;
+  const col = C[nd.cat];
+
+  nodeG.each(function(d) {
+    if (d.type !== 'repo') return;
+    const isTarget = d.id === repoId;
+    const g = d3.select(this);
+    if (isTarget) {
+      g.transition().duration(120).ease(d3.easeBackOut.overshoot(1.2))
+        .attr('transform', `translate(${d.x},${d.y}) scale(1.5)`);
+      g.select('.node-body').attr('stroke-opacity',1).attr('filter',`url(#gl-${d.cat})`).attr('fill', col+'55');
+      g.select('image').attr('opacity',1);
+      g.select('.prox-ring').attr('stroke-opacity',.9).attr('r', 24);
+    } else {
+      g.transition().duration(150).style('opacity', 0.15);
+    }
+  });
+
+  nodeG.each(function(d) {
+    if (d.type === 'hub') {
+      d3.select(this).transition().duration(150)
+        .style('opacity', d.cat === nd.cat ? 1 : 0.15);
+    }
+    if (d.type === 'center') {
+      d3.select(this).transition().duration(150).style('opacity', 0.4);
+    }
+  });
+
+  const hub = byId['hub-' + nd.cat];
+  flowEdgeG.selectAll('*').remove();
+  if (hub) {
+    flowEdgeG.append('line').attr('class','flow-edge')
+      .attr('x1',hub.x).attr('y1',hub.y).attr('x2',nd.x).attr('y2',nd.y)
+      .attr('stroke',col).attr('stroke-width',2.5).attr('stroke-opacity',.95)
+      .attr('stroke-dasharray','8,5');
+    flowEdgeG.append('line').attr('class','flow-edge')
+      .attr('x1',CX).attr('y1',CY).attr('x2',hub.x).attr('y2',hub.y)
+      .attr('stroke',col).attr('stroke-width',1.8).attr('stroke-opacity',.55)
+      .attr('stroke-dasharray','5,5');
+  }
+}
+
+function rmClearHighlight() {
+  rmHighlightedId = null;
+  flowEdgeG.selectAll('*').remove();
+  nodeG.each(function(d) {
+    const g = d3.select(this);
+    if (d.type === 'repo') {
+      g.transition().duration(200).style('opacity', rmOpen ? 0.4 : 1)
+        .attr('transform', `translate(${d.x},${d.y}) scale(1)`);
+      g.select('.node-body').attr('stroke-opacity',.55).attr('filter',null)
+        .attr('fill', C[d.cat]+'22');
+      g.select('image').attr('opacity',.65);
+      g.select('.prox-ring').attr('stroke-opacity',0).attr('r',23);
+    }
+    if (d.type === 'hub') {
+      g.transition().duration(200).style('opacity', rmOpen ? 0.5 : 1);
+    }
+    if (d.type === 'center') {
+      g.transition().duration(200).style('opacity', rmOpen ? 0.5 : 1);
+    }
+  });
+}
+
+function rmHighlightLevel(levelRepos) {
+  const ids = new Set(levelRepos);
+  nodeG.each(function(d) {
+    if (d.type !== 'repo') return;
+    d3.select(this).transition().duration(150)
+      .style('opacity', ids.has(d.id) ? 1 : 0.1);
+  });
+  nodeG.each(function(d) {
+    if (d.type === 'hub') {
+      const hasRepo = levelRepos.some(id => {
+        const r = REPOS.find(x=>x.id===id); return r && r.cat===d.cat;
+      });
+      d3.select(this).transition().duration(150).style('opacity', hasRepo ? 0.9 : 0.1);
+    }
+    if (d.type === 'center') d3.select(this).transition().duration(150).style('opacity', 0.3);
+  });
+}
+
+function rmDimGraph() {
+  nodeG.each(function(d) {
+    if (d.type === 'repo') d3.select(this).transition().duration(250).style('opacity',.4);
+    if (d.type === 'hub') d3.select(this).transition().duration(250).style('opacity',.5);
+    if (d.type === 'center') d3.select(this).transition().duration(250).style('opacity',.5);
+  });
+}
+function rmRestoreGraph() {
+  nodeG.each(function(d) {
+    d3.select(this).transition().duration(250).style('opacity',1);
+  });
+  flowEdgeG.selectAll('*').remove();
+}
+
+// ── 패널 렌더 ─────────────────────────────────────────────────────────────
+function renderRoadmapPanel() {
+  const body = document.getElementById('rm-body');
+  body.innerHTML = '';
+
+  ROADMAP_LEVELS.forEach((level, li) => {
+    const block = document.createElement('div');
+    block.className = 'rm-level';
+    block.dataset.levelId = level.id;
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'rm-level-header' + (li === 0 ? ' active' : '');
+    hdr.innerHTML = `
+      <div class="rm-level-badge" style="color:${level.color};border-color:${level.color}40">${level.id-1}</div>
+      <div class="rm-level-info">
+        <div class="rm-level-name">${level.name}</div>
+        <div class="rm-level-meta">${level.subtitle}</div>
+      </div>
+      <div class="rm-level-count">${level.repos.length}</div>
+      <svg class="rm-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 18l6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+
+    // Repo list container
+    const repoList = document.createElement('div');
+    repoList.className = 'rm-repos' + (li === 0 ? ' open' : '');
+
+    // Tip row
+    const tipEl = document.createElement('div');
+    tipEl.style.cssText = 'padding:8px 24px 4px 64px;font-size:10px;color:#5b5142;font-style:italic;line-height:1.5;font-family:Noto Sans KR,sans-serif;';
+    tipEl.textContent = level.tip;
+    repoList.appendChild(tipEl);
+
+    // Repos
+    level.repos.forEach(rid => {
+      const repo = REPOS.find(r => r.id === rid);
+      if (!repo) return;
+      const col = C[repo.cat] || '#E7D9BC';
+
+      const card = document.createElement('div');
+      card.className = 'rm-repo';
+      card.dataset.repoId = rid;
+      card.innerHTML = `
+        <div class="rm-repo-dot" style="color:${col};background:${col}"></div>
+        <div class="rm-repo-body">
+          <div class="rm-repo-name">${repo.label}</div>
+          <div class="rm-repo-desc">${repo.desc}</div>
+          <div class="rm-repo-footer">
+            <a class="rm-repo-link" href="${repo.url}" target="_blank" onclick="event.stopPropagation()">GitHub →</a>
+          </div>
+        </div>`;
+
+      card.addEventListener('mouseenter', () => {
+        rmHighlightNode(rid);
+        card.classList.add('highlighted');
+      });
+      card.addEventListener('mouseleave', () => {
+        rmClearHighlight();
+        card.classList.remove('highlighted');
+        const activeHdr = document.querySelector('.rm-level-header.active');
+        if (activeHdr) {
+          const lid = parseInt(activeHdr.closest('.rm-level').dataset.levelId);
+          const lv = ROADMAP_LEVELS.find(l => l.id === lid);
+          if (lv) rmHighlightLevel(lv.repos);
+        }
+      });
+      card.addEventListener('click', () => {
+        window.open(repo.url, '_blank');
+      });
+
+      repoList.appendChild(card);
+    });
+
+    // Toggle accordion
+    hdr.addEventListener('click', () => {
+      const isActive = hdr.classList.contains('active');
+      document.querySelectorAll('.rm-level-header').forEach(h => h.classList.remove('active'));
+      document.querySelectorAll('.rm-repos').forEach(r => r.classList.remove('open'));
+      if (!isActive) {
+        hdr.classList.add('active');
+        repoList.classList.add('open');
+        rmHighlightLevel(level.repos);
+        updateProgress(level.id);
+      } else {
+        rmDimGraph();
+        updateProgress(0);
+      }
+    });
+
+    hdr.addEventListener('mouseenter', () => {
+      if (!hdr.classList.contains('active')) return;
+      rmHighlightLevel(level.repos);
+    });
+
+    block.appendChild(hdr);
+    block.appendChild(repoList);
+    body.appendChild(block);
+  });
+
+  updateProgress(1);
+  rmHighlightLevel(ROADMAP_LEVELS[0].repos);
+}
+
+function updateProgress(levelId) {
+  const fill = document.getElementById('rm-progress-fill');
+  if (!fill) return;
+  const pct = levelId === 0 ? 0 : Math.round((levelId / ROADMAP_LEVELS.length) * 100);
+  fill.style.width = pct + '%';
+}
+
+// ── 패널 열기/닫기 ─────────────────────────────────────────────────────────
+function openRoadmap() {
+  rmOpen = true;
+  hidePointerEffects();
+  document.getElementById('rm-panel').classList.add('open');
+  document.getElementById('rm-overlay').classList.add('open');
+  document.getElementById('rm-toggle').classList.add('active');
+  rmDimGraph();
+  renderRoadmapPanel();
+}
+function closeRoadmap() {
+  rmOpen = false;
+  document.getElementById('rm-panel').classList.remove('open');
+  document.getElementById('rm-overlay').classList.remove('open');
+  document.getElementById('rm-toggle').classList.remove('active');
+  rmRestoreGraph();
+  rmClearHighlight();
+}
+
+// ── 이벤트 바인딩 ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const toggle  = document.getElementById('rm-toggle');
+  const closeBtn= document.getElementById('rm-close');
+  const overlay = document.getElementById('rm-overlay');
+  if (toggle)   toggle.addEventListener('click', () => rmOpen ? closeRoadmap() : openRoadmap());
+  if (closeBtn) closeBtn.addEventListener('click', closeRoadmap);
+  if (overlay)  overlay.addEventListener('click', closeRoadmap);
+});
+
+// ESC key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && rmOpen) closeRoadmap();
+});
+
+</script>
+
+<!-- ═══════════════════════════════════════════════
+     ROADMAP OVERLAY + PANEL
+═══════════════════════════════════════════════ -->
+<div id="rm-overlay"></div>
+<div id="rm-panel" role="dialog" aria-label="Learning Roadmap">
+
+  <div id="rm-header">
+    <div class="rm-title-row">
+      <div class="rm-title">ROADMAP</div>
+      <button class="rm-close" id="rm-close" aria-label="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="rm-subtitle">
+      세상을 판단하는 <em>실천지 학습 경로 L0 → L5</em><br>
+      원리를 먼저 이해하고, 판단 규칙은 그 위에 쌓인다
+    </div>
+    <div class="rm-progress">
+      <div class="rm-progress-fill" id="rm-progress-fill"></div>
+    </div>
+    <div class="rm-progress-label">
+      <span>Thinking Tools</span><span>Synthesis</span>
+    </div>
+  </div>
+
+  <div id="rm-body">
+    <!-- Level blocks injected by JS -->
+  </div>
+
+  <div id="rm-footer">
+    <div class="rm-tip">
+      <svg class="rm-tip-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5b5142" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01" stroke-linecap="round"/>
+      </svg>
+      카드에 마우스를 올리면 마인드맵에서 해당 레포가 강조됩니다.<br>
+      클릭하면 GitHub 레포지토리로 이동합니다.
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
