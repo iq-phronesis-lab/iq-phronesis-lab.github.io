@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>IQ Phronesis Lab</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
@@ -357,69 +357,22 @@
       text-align:center;margin-top:6px;
     }
 
-    /* 마지막 판단: 여섯 관점이 저울로 모이고 하나의 결론으로 열린다 */
-    .intro-judgment{
-      position:absolute;left:50%;top:calc(50% - clamp(42px,5vw,56px));
-      width:1px;height:1px;z-index:3;pointer-events:none;
-      opacity:0;
+    /* 마지막 판단: 균형을 유지한 채 빛만 한 번 조용히 번진다 */
+    #intro.is-settling .intro-orb{
+      animation:wisdom-halo-bloom .9s cubic-bezier(.22,.7,.25,1) both;
     }
-    .judgment-fragment{
-      position:absolute;left:0;top:0;
-      width:clamp(42px,6vw,72px);height:1px;
-      color:var(--tone);
-      background:linear-gradient(90deg,transparent,currentColor 72%,currentColor);
-      box-shadow:0 0 10px color-mix(in srgb,currentColor 32%,transparent);
-      transform-origin:100% 50%;
-      opacity:0;
+    #intro.is-settling .intro-orb::before,
+    #intro.is-settling .intro-orb::after{
+      animation-play-state:paused;
     }
-    .judgment-fragment::after{
-      content:'';position:absolute;right:-2px;top:50%;
-      width:5px;height:5px;border-radius:50%;
-      background:currentColor;
-      box-shadow:0 0 9px currentColor;
-      transform:translateY(-50%);
+    #intro.is-settling .intro-balance{
+      transform:none;
     }
-    .judgment-fragment.f1{--fx:clamp(-292px,-31vw,-136px);--fy:clamp(-160px,-18vh,-76px);--fr:18deg;--tone:var(--thinking);--delay:0s}
-    .judgment-fragment.f2{--fx:clamp(136px,31vw,292px);--fy:clamp(-148px,-16vh,-68px);--fr:162deg;--tone:var(--money);--delay:.025s}
-    .judgment-fragment.f3{--fx:clamp(-310px,-34vw,-148px);--fy:clamp(-24px,-3vh,-10px);--fr:3deg;--tone:var(--people);--delay:.05s}
-    .judgment-fragment.f4{--fx:clamp(148px,34vw,310px);--fy:clamp(10px,3vh,24px);--fr:183deg;--tone:var(--rules);--delay:.075s}
-    .judgment-fragment.f5{--fx:clamp(-268px,-28vw,-126px);--fy:clamp(72px,17vh,150px);--fr:-18deg;--tone:var(--world);--delay:.1s}
-    .judgment-fragment.f6{--fx:clamp(126px,28vw,268px);--fy:clamp(78px,18vh,158px);--fr:198deg;--tone:var(--synthesis);--delay:.125s}
-    .judgment-ripple{
-      position:absolute;left:0;top:0;width:148px;height:148px;
-      border:1px solid rgba(208,177,111,.58);border-radius:50%;
-      box-shadow:
-        0 0 18px rgba(208,177,111,.18),
-        inset 0 0 22px rgba(95,159,116,.08);
-      opacity:0;transform:translate(-50%,-50%) scale(.26);
+    #intro.is-settling .intro-title-wrap{
+      animation:wisdom-copy-fade .72s ease .14s both;
     }
-    .judgment-ripple.r2{
-      width:172px;height:172px;
-      border-color:rgba(168,208,179,.44);
-      box-shadow:0 0 24px rgba(95,159,116,.16);
-    }
-    #intro.is-judging .intro-judgment{opacity:1}
-    #intro.is-judging .judgment-fragment{
-      animation:judgment-converge .72s cubic-bezier(.42,0,.18,1) var(--delay) both;
-    }
-    #intro.is-judging .judgment-ripple.r1{
-      animation:judgment-open .47s cubic-bezier(.18,.65,.22,1) .55s both;
-    }
-    #intro.is-judging .judgment-ripple.r2{
-      animation:judgment-open .43s cubic-bezier(.18,.65,.22,1) .63s both;
-    }
-    #intro.is-judging .intro-balance{
-      transform-origin:50% 18%;
-      animation:judgment-weigh .68s cubic-bezier(.2,.72,.24,1) both;
-    }
-    #intro.is-judging .intro-orb{
-      animation:judgment-orb-release .47s cubic-bezier(.18,.72,.2,1) .57s both;
-    }
-    #intro.is-judging .intro-title-wrap{
-      animation:judgment-title-release .48s ease .56s both;
-    }
-    #intro.is-judging .intro-loader{
-      animation:judgment-ui-release .34s ease .48s both;
+    #intro.is-settling .intro-loader{
+      animation:wisdom-copy-fade .58s ease .1s both;
     }
 
     /* ── 키프레임 ── */
@@ -476,54 +429,35 @@
       68%{opacity:1;transform:translate(-50%,-50%) scale(1)}
       100%{opacity:.42;transform:translate(-50%,-50%) scale(1.18)}
     }
-    @keyframes judgment-converge{
+    @keyframes wisdom-halo-bloom{
       0%{
-        opacity:0;
-        transform:translate(var(--fx),var(--fy)) rotate(var(--fr)) scaleX(.64);
-        filter:blur(1px);
+        opacity:1;transform:scale(1);filter:none;
+        box-shadow:
+          0 0 42px rgba(168,208,179,.14),
+          0 0 92px rgba(95,159,116,.14),
+          0 0 150px rgba(47,101,66,.10),
+          inset 0 0 42px rgba(220,232,223,.08);
       }
-      14%{opacity:.64}
-      72%{
-        opacity:.92;
-        transform:translate(0,0) rotate(var(--fr)) scaleX(.16);
-        filter:blur(0);
+      48%{
+        opacity:1;transform:scale(1);filter:none;
+        box-shadow:
+          0 0 54px rgba(168,208,179,.20),
+          0 0 108px rgba(95,159,116,.17),
+          0 0 152px rgba(208,177,111,.11),
+          inset 0 0 44px rgba(220,232,223,.10);
       }
       100%{
-        opacity:0;
-        transform:translate(0,0) rotate(var(--fr)) scaleX(0);
-        filter:blur(2px);
+        opacity:.72;transform:scale(1);filter:none;
+        box-shadow:
+          0 0 46px rgba(168,208,179,.13),
+          0 0 92px rgba(95,159,116,.11),
+          0 0 132px rgba(208,177,111,.07),
+          inset 0 0 40px rgba(220,232,223,.07);
       }
     }
-    @keyframes judgment-weigh{
-      0%{transform:rotate(0) scale(1)}
-      21%{transform:rotate(-5deg) scale(1.015)}
-      43%{transform:rotate(3deg) scale(1.025)}
-      64%{transform:rotate(-1.2deg) scale(1.02)}
-      82%{transform:rotate(.35deg) scale(1.035)}
-      100%{
-        transform:rotate(0) scale(1.06);
-        filter:
-          drop-shadow(0 0 10px rgba(220,232,223,.62))
-          drop-shadow(0 0 24px rgba(208,177,111,.38));
-      }
-    }
-    @keyframes judgment-open{
-      0%{opacity:0;transform:translate(-50%,-50%) scale(.26)}
-      20%{opacity:.82}
-      100%{opacity:0;transform:translate(-50%,-50%) scale(3.55)}
-    }
-    @keyframes judgment-orb-release{
-      0%{opacity:1;transform:scale(1);filter:blur(0)}
-      46%{opacity:1;transform:scale(1.07);filter:blur(0)}
-      100%{opacity:.08;transform:scale(1.28);filter:blur(6px)}
-    }
-    @keyframes judgment-title-release{
-      0%,22%{opacity:1;filter:blur(0);transform:translateY(0)}
-      100%{opacity:0;filter:blur(6px);transform:translateY(5px)}
-    }
-    @keyframes judgment-ui-release{
-      from{opacity:1;filter:blur(0)}
-      to{opacity:0;filter:blur(4px)}
+    @keyframes wisdom-copy-fade{
+      from{opacity:1;filter:none}
+      to{opacity:0;filter:blur(1.5px)}
     }
 
     /* ═══════════════════════════════════════════════
@@ -776,8 +710,6 @@
       .intro-title-wrap::before,
       .intro-title-wrap::after,
       .intro-bracket,
-      .judgment-fragment,
-      .judgment-ripple,
       .intro-balance,
       .intro-loader,
       .intro-loader-fill{animation:none!important}
@@ -797,17 +729,6 @@
 <body class="intro-active">
 <div id="intro" aria-hidden="true">
   <canvas id="intro-canvas" aria-hidden="true"></canvas>
-
-  <div class="intro-judgment" aria-hidden="true">
-    <span class="judgment-fragment f1"></span>
-    <span class="judgment-fragment f2"></span>
-    <span class="judgment-fragment f3"></span>
-    <span class="judgment-fragment f4"></span>
-    <span class="judgment-fragment f5"></span>
-    <span class="judgment-fragment f6"></span>
-    <span class="judgment-ripple r1"></span>
-    <span class="judgment-ripple r2"></span>
-  </div>
 
   <!-- 코너 브래킷 -->
   <div class="intro-bracket tl"></div>
@@ -1691,7 +1612,6 @@ function hideTT(){tt.style.opacity='0';}
   const ic = document.getElementById('intro-canvas');
   if(!ic) return;
   const ctx = ic.getContext('2d');
-  const introRoot = document.getElementById('intro');
   const orbEl = document.querySelector('.intro-orb');
   let W, H, particles=[], rings=[], focal={x:0,y:0};
   let raf;
@@ -1749,7 +1669,6 @@ function hideTT(){tt.style.opacity='0';}
     ctx.clearRect(0,0,W,H);
     updateFocal();
     const cx=focal.x, cy=focal.y;
-    const judging=!!introRoot?.classList.contains('is-judging');
 
     // 중심 글로우
     const grd = ctx.createRadialGradient(cx,cy,0,cx,cy,260);
@@ -1768,16 +1687,11 @@ function hideTT(){tt.style.opacity='0';}
       ctx.strokeStyle=`rgba(${tone},${ring.a.toFixed(3)})`;
       ctx.lineWidth=ring.hue===0?0.7:0.5;
       ctx.stroke();
-      if(judging){
-        ring.r+=(28-ring.r)*.058;
-        ring.a=Math.min(.52,ring.a+.012);
-      }else{
-        ring.r += ring.speed;
-        ring.a *= 0.985;
-        if(ring.r > ring.maxR || ring.a<0.012){
-          ring.r = ring.baseR;
-          ring.a = ring.baseA;
-        }
+      ring.r += ring.speed;
+      ring.a *= 0.985;
+      if(ring.r > ring.maxR || ring.a<0.012){
+        ring.r = ring.baseR;
+        ring.a = ring.baseA;
       }
     });
     ctx.setLineDash([]);
@@ -1798,24 +1712,13 @@ function hideTT(){tt.style.opacity='0';}
 
     // 스타 파티클
     particles.forEach(p=>{
-      if(judging){
-        const dx=cx-p.x,dy=cy-p.y;
-        const px=p.x,py=p.y;
-        p.x+=dx*.036;p.y+=dy*.036;
-        p.a=Math.min(.78,p.a+.016);
-        ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(p.x,p.y);
-        ctx.strokeStyle=`rgba(168,208,179,${Math.min(.19,p.a*.25).toFixed(3)})`;
-        ctx.lineWidth=.45;ctx.stroke();
-      }
       ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
       ctx.fillStyle=`rgba(255,255,255,${Math.max(0.02,Math.min(0.7,p.a)).toFixed(2)})`;
       ctx.fill();
       p.a+=p.da; if(p.a>0.7||p.a<0.02)p.da*=-1;
-      if(!judging){
-        p.x+=p.vx; p.y+=p.vy;
-        if(p.x<0)p.x=W; if(p.x>W)p.x=0;
-        if(p.y<0)p.y=H; if(p.y>H)p.y=0;
-      }
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
     });
     raf = requestAnimationFrame(drawFrame);
   }
@@ -1858,10 +1761,10 @@ setTimeout(()=>{
   proxLoop();
   tiltLoop();
   if(!prefersReducedIntro){
-    document.getElementById('intro')?.classList.add('is-judging');
+    document.getElementById('intro')?.classList.add('is-settling');
   }
-  setTimeout(revealApp,prefersReducedIntro?100:1050);
-},prefersReducedIntro?0:1800);
+  setTimeout(revealApp,prefersReducedIntro?100:900);
+},prefersReducedIntro?0:1950);
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ROADMAP PANEL — L0 → L5 학습 경로

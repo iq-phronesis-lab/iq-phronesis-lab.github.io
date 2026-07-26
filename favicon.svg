@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">IQ Phronesis Lab</title>
+  <defs>
+    <linearGradient id="bg" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#173923"/>
+      <stop offset="1" stop-color="#06130C"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="14" y1="18" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#DCE8DF"/>
+      <stop offset=".55" stop-color="#A8D0B3"/>
+      <stop offset="1" stop-color="#D0B16F"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#bg)"/>
+  <circle cx="32" cy="32" r="28.5" fill="none" stroke="#5F9F74" stroke-opacity=".7" stroke-width="1.5"/>
+  <g fill="none" stroke="url(#mark)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 21.5h36"/>
+    <path d="M32 22v25"/>
+    <path d="M22 48h20"/>
+    <path d="M17 22l-6 13h12L17 22Z"/>
+    <path d="M47 22l-6 13h12L47 22Z"/>
+  </g>
+  <circle cx="32" cy="21.5" r="3.8" fill="#07170F" stroke="#D0B16F" stroke-width="2.5"/>
+</svg>
